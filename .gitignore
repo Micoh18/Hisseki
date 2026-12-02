@@ -1,8 +1,24 @@
-target/
-node_modules/
-.env*
-dist/
-*.local
-.private-docs/
+# Documentos privados de referencia interna. Nunca versionar.
 uploads/
+.private-docs/
 hisseki-docs/
+
+# Dependencias y artefactos de build
+node_modules/
+.next/
+out/
+dist/
+target/
+*.tsbuildinfo
+*.local
+
+# Persistencia local del adaptador de protocolo
+apps/web/.data/
+.data/
+
+# Entorno y sistema
+.env
+.env.*
+!.env.example
+.DS_Store
+*.log

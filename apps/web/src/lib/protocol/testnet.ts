@@ -1,0 +1,14 @@
+/**
+ * Despliegue de Testnet publicado por Viktor.
+ * El Contract ID es público. La API key de Channels no vive aquí.
+ */
+export const TESTNET_CONTRACT_ID = "CDRTWLTRSNLIOWHD6CG4HMTFS2JXJ7GW4BZETJ6TLFDNYGC4API5PUHA";
+
+export const TESTNET_CONTRACT_EXPLORER =
+  "https://stellar.expert/explorer/testnet/contract/CDRTWLTRSNLIOWHD6CG4HMTFS2JXJ7GW4BZETJ6TLFDNYGC4API5PUHA";
+
+export const TESTNET_ADMIN = "GBUJEX7PEDSLR6ZM6BPA2IF4FFDY2W2OYPVA3IHQXVE4OUZO3XIDKGJZ";
+
+export const TESTNET_CHALLENGE_TTL_SECS = 1800;
+
+export const TESTNET_MIN_MILESTONE_INTERVAL_SECS = 0;
