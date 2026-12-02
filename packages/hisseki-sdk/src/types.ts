@@ -58,6 +58,20 @@ export interface SealRecord {
   sealedAt: number;
   spanSeconds: number;
   milestoneCount: number;
+  /** Live challenge consumed by this seal. String so a u64 survives JSON. */
+  challengeId: string;
+  challengeCode: string;
+  /** 16-byte salt, lowercase hex, copied from the closing challenge. */
+  challengeSalt: string;
+  challengeIssuedLedger: number;
+  challengeIssuedAt: number;
+}
+
+/** Admin, challenge TTL, and minimum seconds between milestones. */
+export interface ProtocolConfig {
+  admin: string;
+  challengeTtlSecs: number;
+  minMilestoneIntervalSecs: number;
 }
 
 export interface MilestoneInterval {
@@ -225,11 +239,14 @@ export interface ProtocolTransport {
   }): Promise<RecordMilestoneResult>;
   sealWork(input: {
     workId: string;
+    challengeId: string;
     finalExportHash: string;
     timelapseHash?: string;
     artist?: string;
     signerSecret?: string;
   }): Promise<SealWorkResult>;
+  /** Read admin, challenge TTL, and the configured milestone interval. */
+  getConfig(): Promise<ProtocolConfig>;
   verify(workId: string): Promise<VerificationTimeline>;
 }
 

@@ -26,6 +26,9 @@ pub(crate) const MIN_EVIDENCE_HASHES: u32 = 1;
 pub(crate) const MAX_EVIDENCE_HASHES: u32 = 8;
 pub(crate) const MAX_MILESTONES: u32 = 64;
 pub(crate) const MIN_MILESTONES_TO_SEAL: u32 = 1;
+/// Upper bound for the admin-configured gap between milestones. 7 days.
+/// `0` is allowed and disables the gap (demo and test mode).
+pub(crate) const MAX_MIN_MILESTONE_INTERVAL_SECS: u64 = 604_800;
 
 /// ~5s ledger close. Used only to size temporary-entry TTL, not validity.
 const LEDGER_APPROX_SECS: u64 = 5;
@@ -54,15 +57,19 @@ pub enum HissekiError {
     ChallengeExpired = 6,
     InvalidInput = 7,
     NoMilestones = 8,
+    /// `record_milestone` arrived before `min_milestone_interval_secs` elapsed.
+    MilestoneTooSoon = 9,
 }
 
-/// Instance keys (`Admin`, `ChallengeTtlSecs`, `WorkCounter`, `ChallengeNonce`),
-/// persistent keys (`Work`, `Milestone`), and temporary keys (`ActiveChallenge`).
+/// Instance keys (`Admin`, `ChallengeTtlSecs`, `MinMilestoneIntervalSecs`,
+/// `WorkCounter`, `ChallengeNonce`), persistent keys (`Work`, `Milestone`),
+/// and temporary keys (`ActiveChallenge`).
 #[contracttype]
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub enum DataKey {
     Admin,
     ChallengeTtlSecs,
+    MinMilestoneIntervalSecs,
     WorkCounter,
     ChallengeNonce,
     Work(String),
@@ -94,6 +101,12 @@ pub struct Work {
     pub sealed_ledger: Option<u32>,
     pub sealed_at: Option<u64>,
     pub span_seconds: Option<u64>,
+    /// Closing challenge consumed by `seal_work`. Set only once the work is sealed.
+    pub seal_challenge_id: Option<u64>,
+    pub seal_challenge_code: Option<String>,
+    pub seal_challenge_salt: Option<BytesN<16>>,
+    pub seal_challenge_issued_ledger: Option<u32>,
+    pub seal_challenge_issued_at: Option<u64>,
 }
 
 #[contracttype]
@@ -135,6 +148,21 @@ pub struct SealRecord {
     pub sealed_at: u64,
     pub span_seconds: u64,
     pub milestone_count: u32,
+    /// Live challenge consumed by this seal. Binds the final export to one ledger challenge.
+    pub challenge_id: u64,
+    pub challenge_code: String,
+    pub challenge_salt: BytesN<16>,
+    pub challenge_issued_ledger: u32,
+    pub challenge_issued_at: u64,
+}
+
+/// Read-only view of the values set at deploy and by the admin setters.
+#[contracttype]
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub struct Config {
+    pub admin: Address,
+    pub challenge_ttl_secs: u64,
+    pub min_milestone_interval_secs: u64,
 }
 
 /// `Option<SealRecord>` is not a supported contract type (custom UDTs do not
@@ -209,15 +237,24 @@ pub struct WorkSealed {
 
 #[contractimpl]
 impl HissekiContract {
-    /// One-shot initializer. Runs only at deployment, so the admin and TTL
-    /// cannot be front-run by a separate `initialize` call.
-    pub fn __constructor(env: Env, admin: Address, challenge_ttl_secs: u64) {
-        if !ttl_in_bounds(challenge_ttl_secs) {
+    /// One-shot initializer. Runs only at deployment, so the admin, challenge
+    /// TTL, and milestone interval cannot be front-run by a separate `initialize`.
+    pub fn __constructor(
+        env: Env,
+        admin: Address,
+        challenge_ttl_secs: u64,
+        min_milestone_interval_secs: u64,
+    ) {
+        if !ttl_in_bounds(challenge_ttl_secs) || !interval_in_bounds(min_milestone_interval_secs) {
             panic_with_error!(&env, HissekiError::InvalidInput);
         }
         let instance = env.storage().instance();
         instance.set(&DataKey::Admin, &admin);
         instance.set(&DataKey::ChallengeTtlSecs, &challenge_ttl_secs);
+        instance.set(
+            &DataKey::MinMilestoneIntervalSecs,
+            &min_milestone_interval_secs,
+        );
         instance.set(&DataKey::WorkCounter, &0u64);
         instance.set(&DataKey::ChallengeNonce, &1u64);
         extend_instance(&env);
@@ -257,6 +294,11 @@ impl HissekiContract {
             sealed_ledger: None,
             sealed_at: None,
             span_seconds: None,
+            seal_challenge_id: None,
+            seal_challenge_code: None,
+            seal_challenge_salt: None,
+            seal_challenge_issued_ledger: None,
+            seal_challenge_issued_at: None,
         };
         save_work(&env, &work);
         bump_work_counter(&env);
@@ -308,14 +350,17 @@ impl HissekiContract {
         // recompute `HK-XXXX` without predicting it before inclusion.
         let salt_bytes: [u8; 16] = env.prng().gen();
         let salt = BytesN::from_array(&env, &salt_bytes);
-        let code = derive_challenge_code(&env, &ChallengeParts {
-            work_id: &work_id,
-            ledger_sequence: issued_ledger,
-            ledger_timestamp: issued_at,
-            nonce: challenge_id,
-            salt: &salt,
-            contract_address: &env.current_contract_address(),
-        });
+        let code = derive_challenge_code(
+            &env,
+            &ChallengeParts {
+                work_id: &work_id,
+                ledger_sequence: issued_ledger,
+                ledger_timestamp: issued_at,
+                nonce: challenge_id,
+                salt: &salt,
+                contract_address: &env.current_contract_address(),
+            },
+        );
         let challenge = Challenge {
             challenge_id,
             work_id: work_id.clone(),
@@ -384,6 +429,18 @@ impl HissekiContract {
             return Err(HissekiError::ChallengeExpired);
         }
 
+        // Checked before the challenge is consumed, so a too-soon attempt can be retried.
+        if work.milestone_count > 0 {
+            let min_interval = load_min_interval(&env);
+            if min_interval > 0 {
+                let prev = load_milestone(&env, &work_id, work.milestone_count - 1)?;
+                let earliest = prev.timestamp.saturating_add(min_interval);
+                if env.ledger().timestamp() < earliest {
+                    return Err(HissekiError::MilestoneTooSoon);
+                }
+            }
+        }
+
         // Single-use: drop the temporary entry before writing the permanent trail.
         env.storage().temporary().remove(&key);
 
@@ -429,6 +486,7 @@ impl HissekiContract {
     pub fn seal_work(
         env: Env,
         work_id: String,
+        challenge_id: u64,
         final_export_hash: BytesN<32>,
         timelapse_hash: Option<BytesN<32>>,
     ) -> Result<SealRecord, HissekiError> {
@@ -441,13 +499,29 @@ impl HissekiContract {
         if work.milestone_count < MIN_MILESTONES_TO_SEAL {
             return Err(HissekiError::NoMilestones);
         }
+        // The closing export must be bound to the one live challenge, same
+        // single-use rule as `record_milestone`. A replaced or missing id is
+        // `ChallengeNotFound`. An id that is live but past `expires_at` is
+        // `ChallengeExpired` and is left in place.
+        if work.active_challenge_id != Some(challenge_id) {
+            return Err(HissekiError::ChallengeNotFound);
+        }
+        let key = DataKey::ActiveChallenge(work_id.clone(), challenge_id);
+        let challenge: Challenge = env
+            .storage()
+            .temporary()
+            .get(&key)
+            .ok_or(HissekiError::ChallengeNotFound)?;
+        if env.ledger().timestamp() > challenge.expires_at {
+            return Err(HissekiError::ChallengeExpired);
+        }
 
         let first = load_milestone(&env, &work_id, 0)?;
         let sealed_at = env.ledger().timestamp();
         let sealed_ledger = env.ledger().sequence();
         let span_seconds = sealed_at.saturating_sub(first.timestamp);
 
-        invalidate_active_challenge(&env, &work_id, work.active_challenge_id);
+        env.storage().temporary().remove(&key);
         work.status = WorkStatus::Sealed;
         work.final_export_hash = Some(final_export_hash.clone());
         work.timelapse_hash = timelapse_hash.clone();
@@ -455,6 +529,11 @@ impl HissekiContract {
         work.sealed_at = Some(sealed_at);
         work.span_seconds = Some(span_seconds);
         work.active_challenge_id = None;
+        work.seal_challenge_id = Some(challenge.challenge_id);
+        work.seal_challenge_code = Some(challenge.code.clone());
+        work.seal_challenge_salt = Some(challenge.salt.clone());
+        work.seal_challenge_issued_ledger = Some(challenge.issued_ledger);
+        work.seal_challenge_issued_at = Some(challenge.issued_at);
         save_work(&env, &work);
         // Keep the work and every milestone on the same archive horizon.
         extend_archive(&env, &work_id, work.milestone_count);
@@ -467,6 +546,11 @@ impl HissekiContract {
             sealed_at,
             span_seconds,
             milestone_count: work.milestone_count,
+            challenge_id: challenge.challenge_id,
+            challenge_code: challenge.code,
+            challenge_salt: challenge.salt,
+            challenge_issued_ledger: challenge.issued_ledger,
+            challenge_issued_at: challenge.issued_at,
         };
 
         WorkSealed {
@@ -510,6 +594,11 @@ impl HissekiContract {
                 sealed_at: work.sealed_at.unwrap(),
                 span_seconds,
                 milestone_count: work.milestone_count,
+                challenge_id: work.seal_challenge_id.unwrap(),
+                challenge_code: work.seal_challenge_code.clone().unwrap(),
+                challenge_salt: work.seal_challenge_salt.clone().unwrap(),
+                challenge_issued_ledger: work.seal_challenge_issued_ledger.unwrap(),
+                challenge_issued_at: work.seal_challenge_issued_at.unwrap(),
             }),
             WorkStatus::InProcess => SealState::Unsealed,
         };
@@ -536,6 +625,33 @@ impl HissekiContract {
         Ok(())
     }
 
+    /// Admin updates the minimum seconds between milestones. `0` disables the gap.
+    /// Bounded to `0..=604800`. Extends the instance TTL.
+    pub fn set_min_milestone_interval(
+        env: Env,
+        new_interval_secs: u64,
+    ) -> Result<(), HissekiError> {
+        let admin = load_admin(&env);
+        admin.require_auth();
+        if !interval_in_bounds(new_interval_secs) {
+            return Err(HissekiError::InvalidInput);
+        }
+        env.storage()
+            .instance()
+            .set(&DataKey::MinMilestoneIntervalSecs, &new_interval_secs);
+        extend_instance(&env);
+        Ok(())
+    }
+
+    /// Walletless read of the admin, challenge TTL, and milestone interval.
+    pub fn get_config(env: Env) -> Config {
+        Config {
+            admin: load_admin(&env),
+            challenge_ttl_secs: load_ttl(&env),
+            min_milestone_interval_secs: load_min_interval(&env),
+        }
+    }
+
     /// Anyone may refresh the persistent TTL of a work and its milestones.
     /// No auth: a gallery, relayer, or verifier can keep a sealed proof alive.
     pub fn extend_work_ttl(env: Env, work_id: String) -> Result<(), HissekiError> {
@@ -548,6 +664,10 @@ impl HissekiContract {
 
 fn ttl_in_bounds(ttl_secs: u64) -> bool {
     (MIN_CHALLENGE_TTL_SECS..=MAX_CHALLENGE_TTL_SECS).contains(&ttl_secs)
+}
+
+fn interval_in_bounds(interval_secs: u64) -> bool {
+    interval_secs <= MAX_MIN_MILESTONE_INTERVAL_SECS
 }
 
 fn validate_slug(slug: &String) -> Result<(), HissekiError> {
@@ -644,6 +764,13 @@ fn load_ttl(env: &Env) -> u64 {
     env.storage()
         .instance()
         .get(&DataKey::ChallengeTtlSecs)
+        .unwrap()
+}
+
+fn load_min_interval(env: &Env) -> u64 {
+    env.storage()
+        .instance()
+        .get(&DataKey::MinMilestoneIntervalSecs)
         .unwrap()
 }
 
@@ -764,7 +891,11 @@ pub(crate) fn derive_challenge_code(env: &Env, parts: &ChallengeParts<'_>) -> St
     append_u32(env, &mut preimage, parts.ledger_sequence);
     append_u64(env, &mut preimage, parts.ledger_timestamp);
     append_u64(env, &mut preimage, parts.nonce);
-    append_lp_raw(env, &mut preimage, &Bytes::from_array(env, &parts.salt.to_array()));
+    append_lp_raw(
+        env,
+        &mut preimage,
+        &Bytes::from_array(env, &parts.salt.to_array()),
+    );
     append_lp_string(env, &mut preimage, &parts.contract_address.to_string());
 
     let digest = env.crypto().sha256(&preimage);

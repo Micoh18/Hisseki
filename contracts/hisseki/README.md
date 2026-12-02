@@ -40,23 +40,42 @@ Fund a deployer account (Friendbot on testnet), then:
 export STELLAR_ACCOUNT=my-identity   # or a secret key
 export ADMIN=G...                    # protocol admin; may be the deployer
 export CHALLENGE_TTL_SECS=1800       # optional, 60..=7200, default 1800
+export MIN_MILESTONE_INTERVAL_SECS=0 # optional, 0..=604800, default 0
 ./scripts/deploy-testnet.sh
 ```
 
-The script runs `stellar contract build` and `stellar contract deploy --network testnet`, passing `__constructor` arguments after `--`.
+The script runs `stellar contract build` and `stellar contract deploy --network testnet`, passing `__constructor` arguments after `--`: `--admin`, `--challenge_ttl_secs`, and `--min_milestone_interval_secs`.
+
+## Testnet deployment
+
+Verified live on Stellar Testnet. `get_config` returned this admin, a 1800-second challenge TTL, and a milestone interval of 0.
+
+| Field | Value |
+| --- | --- |
+| Contract ID | `CDIYKEUWRKZXUQH52P7UMIMUTFP5VKCEJPRRVKMUZJ3UYQFZMKZ2W55B` |
+| Admin | `GBUJEX7PEDSLR6ZM6BPA2IF4FFDY2W2OYPVA3IHQXVE4OUZO3XIDKGJZ` |
+| WASM hash | `bd8003ad5941d9b2702221665c31498eac58e932ae63bc385c57101b5aa191a3` |
+| WASM size | 21169 bytes (optimized) |
+| Deploy transaction | [`2852c35863926939eddeedc3d2905e49478281ae98779587624c88364f2c5b1f`](https://stellar.expert/explorer/testnet/tx/2852c35863926939eddeedc3d2905e49478281ae98779587624c88364f2c5b1f) |
+| WASM upload transaction | [`651ef50d981ccd9d05acc65612aa08d051dabbf67e74320cda0613e0e87ff775`](https://stellar.expert/explorer/testnet/tx/651ef50d981ccd9d05acc65612aa08d051dabbf67e74320cda0613e0e87ff775) |
+| Stellar Expert | https://stellar.expert/explorer/testnet/contract/CDIYKEUWRKZXUQH52P7UMIMUTFP5VKCEJPRRVKMUZJ3UYQFZMKZ2W55B |
+
+Constructor arguments: `--admin GBUJEX7PEDSLR6ZM6BPA2IF4FFDY2W2OYPVA3IHQXVE4OUZO3XIDKGJZ --challenge_ttl_secs 1800 --min_milestone_interval_secs 0`.
 
 ## Entry points
 
 | Function | Auth | Purpose |
 | --- | --- | --- |
-| `__constructor(admin, challenge_ttl_secs)` | deploy only | Sets admin, TTL, counters. Cannot be called again. |
+| `__constructor(admin, challenge_ttl_secs, min_milestone_interval_secs)` | deploy only | Sets admin, challenge TTL, milestone interval, and counters. Cannot be called again. Interval must be `0..=604800`. `0` disables the gap. |
 | `open_work(artist, work_id, medium)` | `artist` | Opens an `InProcess` work. `work_id` is a local slug (1..=64 bytes, no `/`). The stored id is `artist/slug`. Empty `medium` is rejected. |
 | `issue_challenge(work_id, caller)` | artist **or** admin | Mints one `HK-XXXX` challenge for the canonical id. Replaces any live challenge. Single-use, expires after the TTL. |
-| `record_milestone(work_id, challenge_id, evidence_hashes, label)` | artist | Consumes the active challenge and appends an immutable milestone (max 64). |
-| `seal_work(work_id, final_export_hash, timelapse_hash)` | artist | Seals the work and extends TTL on the work and every milestone. Requires at least one milestone. |
-| `verify(work_id)` | none | Returns the work, every milestone, the seal if present, span, and count. `work_id` is the canonical `artist/slug`. |
+| `record_milestone(work_id, challenge_id, evidence_hashes, label)` | artist | Consumes the active challenge and appends an immutable milestone (max 64). When a previous milestone exists and the interval is non-zero, the ledger timestamp must be at least `previous.timestamp + min_milestone_interval_secs`. Otherwise `MilestoneTooSoon`. The challenge is not consumed on that error. |
+| `seal_work(work_id, challenge_id, final_export_hash, timelapse_hash)` | artist | Seals the work with the live challenge. Requires at least one milestone. Consumes that challenge and stores its id, code, salt, issued ledger, and issued timestamp on the persistent work and on `SealRecord`. Extends TTL on the work and every milestone. |
+| `verify(work_id)` | none | Returns the work, every milestone, the seal if present (including the closing challenge), span, and count. `work_id` is the canonical `artist/slug`. |
+| `get_config()` | none | Returns `Config { admin, challenge_ttl_secs, min_milestone_interval_secs }`. |
 | `extend_work_ttl(work_id)` | none | Refreshes persistent TTL for the work, its milestones, and the instance. |
-| `set_challenge_ttl(new_ttl_secs)` | admin | Updates the TTL. Bounded to 60..=7200 seconds. |
+| `set_challenge_ttl(new_ttl_secs)` | admin | Updates the TTL. Bounded to 60..=7200 seconds. Extends instance TTL. |
+| `set_min_milestone_interval(new_interval_secs)` | admin | Updates the milestone gap. Bounded to 0..=604800 seconds. Extends instance TTL. |
 
 `Address` is account-agnostic. Classic `G...` accounts and contract accounts (`C...`, including passkey smart accounts via secp256r1) both satisfy `require_auth()`.
 
@@ -85,19 +104,21 @@ Character `i` is `ALPHABET[digest[i] & 31]`. The same function is implemented in
 
 A work has at most one live challenge. Issuing another drops the previous temporary entry, so an artist can ask for a fresh code without waiting out the TTL and cannot grind several codes at once.
 
-Validity is `env.ledger().timestamp() < expires_at`, with `expires_at = issued_at + ttl`. The temporary storage entry is extended to at least that window in ledgers. Network minimum TTL can keep the entry longer; expiry is enforced by the timestamp, not by deletion. Consumed challenges are removed so they cannot be replayed. The code, salt, issued ledger, and issued timestamp are copied into the persistent milestone and stay there after seal.
+Validity for a milestone is `env.ledger().timestamp() < expires_at`, with `expires_at = issued_at + ttl`. `seal_work` accepts the closing challenge while `env.ledger().timestamp() <= expires_at`. The temporary storage entry is extended to at least that window in ledgers. Network minimum TTL can keep the entry longer; expiry is enforced by the timestamp, not by deletion. Consumed challenges are removed so they cannot be replayed. The code, salt, issued ledger, and issued timestamp are copied into the persistent milestone, and again onto `SealRecord` when that challenge closes the work.
+
+`record_milestone` also enforces `min_milestone_interval_secs` from instance storage. The first milestone is exempt. Later milestones require `ledger.timestamp >= previous.timestamp + interval` when the interval is greater than zero. `set_min_milestone_interval` is admin-only and capped at 604800 seconds (7 days). `get_config` exposes the current admin, challenge TTL, and interval to verifiers and the SDK.
 
 ## Storage
 
 | Namespace | Key | Contents |
 | --- | --- | --- |
-| instance | `Admin`, `ChallengeTtlSecs`, `WorkCounter`, `ChallengeNonce` | Config and counters. TTL extended on every write. |
-| persistent | `Work(artist/slug)`, `Milestone(artist/slug, index)` | Audit trail. TTL extended on write, again on seal, and by `extend_work_ttl`. |
-| temporary | `ActiveChallenge(work_id, challenge_id)` | The single live challenge. Removed when replaced, recorded, or sealed. |
+| instance | `Admin`, `ChallengeTtlSecs`, `MinMilestoneIntervalSecs`, `WorkCounter`, `ChallengeNonce` | Config and counters. TTL extended on every write, including both admin setters. |
+| persistent | `Work(artist/slug)`, `Milestone(artist/slug, index)` | Audit trail. The sealed work stores the closing challenge (`seal_challenge_id`, code, salt, issued ledger, issued time) so `verify` can rebuild `SealRecord`. TTL extended on write, again on seal, and by `extend_work_ttl`. |
+| temporary | `ActiveChallenge(work_id, challenge_id)` | The single live challenge. Removed when replaced, recorded, or sealed. An expired seal attempt leaves it in place. |
 
 ## Errors
 
-`WorkAlreadyExists`, `WorkNotFound`, `WorkAlreadySealed`, `Unauthorized`, `ChallengeNotFound`, `ChallengeExpired`, `InvalidInput`, `NoMilestones`.
+`WorkAlreadyExists`, `WorkNotFound`, `WorkAlreadySealed`, `Unauthorized`, `ChallengeNotFound`, `ChallengeExpired`, `InvalidInput`, `NoMilestones`, `MilestoneTooSoon`.
 
 `verify` returns `SealState::Unsealed` or `SealState::Sealed(SealRecord)`. Soroban cannot encode `Option<SealRecord>` (a custom struct), so the enum is the on-chain option. The SDK exposes this as `seal?: SealRecord`.
 

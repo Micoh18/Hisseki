@@ -10,6 +10,8 @@ NETWORK="${NETWORK:-testnet}"
 SOURCE="${STELLAR_ACCOUNT:-${SOURCE_ACCOUNT:-}}"
 ADMIN="${ADMIN:-}"
 TTL="${CHALLENGE_TTL_SECS:-1800}"
+# 0 disables the gap (demo/test). Maximum is 604800 (7 days).
+INTERVAL="${MIN_MILESTONE_INTERVAL_SECS:-0}"
 
 if [[ -z "$SOURCE" ]]; then
   echo "Set STELLAR_ACCOUNT (or SOURCE_ACCOUNT) to the deployer identity or secret." >&2
@@ -39,4 +41,5 @@ stellar contract deploy \
   --network "$NETWORK" \
   -- \
   --admin "$ADMIN" \
-  --challenge_ttl_secs "$TTL"
+  --challenge_ttl_secs "$TTL" \
+  --min_milestone_interval_secs "$INTERVAL"

@@ -8,6 +8,7 @@ export const HISSEKI_ERROR_CODES = [
   'ChallengeExpired',
   'InvalidInput',
   'NoMilestones',
+  'MilestoneTooSoon',
 ] as const;
 
 export type HissekiErrorCode = (typeof HISSEKI_ERROR_CODES)[number];

@@ -14,7 +14,7 @@ This package already depends on `@stellar/stellar-sdk`.
 
 ## Quickstart — offline
 
-`InMemoryMockTransport` enforces the same `HK-XXXX` alphabet, 16-byte salt, one live challenge per work, 60..=7200s TTL, single-use challenges, and seal rules as the contract. The mock requires `caller` on `issueChallenge` and `artist` on `recordMilestone` and `sealWork`.
+`InMemoryMockTransport` enforces the same `HK-XXXX` alphabet, 16-byte salt, one live challenge per work, 60..=7200s TTL, single-use challenges, seal challenge, and milestone-interval rules as the contract. The mock requires `caller` on `issueChallenge` and `artist` on `recordMilestone` and `sealWork`. `minMilestoneIntervalSecs` defaults to `0` (no gap). Set it to mirror an on-chain deployment.
 
 ```ts
 import { HissekiClient, InMemoryMockTransport, sha256Hex } from '@hisseki/sdk';
@@ -37,14 +37,21 @@ await hisseki.recordMilestone(workId, challenge.challenge.challengeId, evidence,
   artist,
 });
 
-await hisseki.sealWork(workId, await sha256Hex(finalPng), await sha256Hex(timelapseMp4), { artist });
+const closing = await hisseki.issueChallenge(workId, { caller: artist });
+await hisseki.sealWork(
+  workId,
+  closing.challenge.challengeId,
+  await sha256Hex(finalPng),
+  await sha256Hex(timelapseMp4),
+  { artist },
+);
 
 const timeline = await hisseki.verify(workId);
 console.log(timeline.summary);
 console.log(timeline.explorer.contractUrl);
 ```
 
-`transport.advance(seconds, ledgers)` moves the simulated clock. The default TTL is 1800 seconds.
+`transport.advance(seconds, ledgers)` moves the simulated clock. The default TTL is 1800 seconds. The default milestone interval is 0. `transport.setMinMilestoneInterval(admin, seconds)` changes it (`0..=604800`). A second milestone before that gap throws `MilestoneTooSoon` and leaves the challenge unused.
 
 ## Quickstart — gasless on testnet
 
@@ -54,7 +61,7 @@ Artists authorize the call (classic account or passkey smart account). The relay
 import { HissekiClient, OpenZeppelinRelayerAdapter } from '@hisseki/sdk';
 
 const hisseki = new HissekiClient({
-  contractId: 'C...HISSEKI',
+  contractId: 'CDIYKEUWRKZXUQH52P7UMIMUTFP5VKCEJPRRVKMUZJ3UYQFZMKZ2W55B',
   network: 'testnet',
   sourceAccount: 'G...SIMULATION_SOURCE',
   signerSecret: process.env.ARTIST_SECRET, // or supply auth from a passkey wallet
@@ -69,7 +76,7 @@ await hisseki.openWork(artistAddress, { workId: 'studio-sketch-01', medium: 'dig
 
 Self-hosted sponsors can use `FeeBumpRelayerAdapter`. The inner transaction must already be signed by its source account, or pass `innerSigner` (a source keypair or a callback that signs that account). The sponsor key only signs the fee-bump envelope. `DirectSubmissionAdapter` is for builders and CLI tests where the caller pays.
 
-Challenge codes mix a fresh 16-byte salt with the inclusion ledger. When `confirmed` is false, the returned code is from simulation — read the transaction result before drawing it. `deriveChallengeCode` reproduces `HK-XXXX` from the published salt and ledger.
+Challenge codes mix a fresh 16-byte salt with the inclusion ledger. `issueChallenge` returns only a challenge read from the included transaction. If the relayer or RPC submission fails, or the transaction is not confirmed, it throws that error and does not substitute the simulated return value. `deriveChallengeCode` reproduces `HK-XXXX` from the published salt and ledger. `seal.challengeCode`, `seal.challengeSalt`, `seal.challengeId`, `seal.challengeIssuedLedger`, and `seal.challengeIssuedAt` are the closing challenge consumed by `sealWork`.
 
 ## Quickstart — walletless verify
 
@@ -89,6 +96,19 @@ const timeline = await hisseki.verify('G...ARTIST/studio-sketch-01');
 
 No relayer, no secret, no `require_auth`. The same call exists as `verify(workId)` after `configureHisseki(config)`.
 
+## Testnet contract
+
+The audited build is deployed on Stellar Testnet. `get_config` on this id returns the admin below, challenge TTL `1800`, and `minMilestoneIntervalSecs` `0`.
+
+| Field | Value |
+| --- | --- |
+| Contract ID | `CDIYKEUWRKZXUQH52P7UMIMUTFP5VKCEJPRRVKMUZJ3UYQFZMKZ2W55B` |
+| Admin | `GBUJEX7PEDSLR6ZM6BPA2IF4FFDY2W2OYPVA3IHQXVE4OUZO3XIDKGJZ` |
+| WASM hash | `bd8003ad5941d9b2702221665c31498eac58e932ae63bc385c57101b5aa191a3` |
+| Stellar Expert | https://stellar.expert/explorer/testnet/contract/CDIYKEUWRKZXUQH52P7UMIMUTFP5VKCEJPRRVKMUZJ3UYQFZMKZ2W55B |
+
+`sealWork(workId, challengeId, finalExportHash, timelapseHash?, options?)` consumes the live challenge for that work. Pass the `challengeId` from a fresh `issueChallenge` that has not already been used for a milestone.
+
 ## Public API
 
 Class: `HissekiClient`
@@ -96,12 +116,13 @@ Class: `HissekiClient`
 | Method | Role |
 | --- | --- |
 | `openWork(artist, options?)` | Artist opens a work. `options.workId` is a slug. The result's `work.workId` is `artist/slug`. |
-| `issueChallenge(workId, options?)` | Artist or protocol admin mints `HK-XXXX`. `options.caller` is required. A new challenge replaces the live one. |
-| `recordMilestone(workId, challengeId, evidenceHashes, label, options?)` | Artist consumes the active challenge. The mock requires `options.artist`. |
-| `sealWork(workId, finalExportHash, timelapseHash?, options?)` | Artist seals. At least one milestone. The mock requires `options.artist`. |
+| `issueChallenge(workId, options?)` | Artist or protocol admin mints `HK-XXXX`. `options.caller` is required. A new challenge replaces the live one. Submission failure throws; a simulated code is never returned. |
+| `recordMilestone(workId, challengeId, evidenceHashes, label, options?)` | Artist consumes the active challenge. The mock requires `options.artist`. Honors `minMilestoneIntervalSecs`. |
+| `sealWork(workId, challengeId, finalExportHash, timelapseHash?, options?)` | Artist seals with the live challenge. At least one milestone. The mock requires `options.artist`. The seal carries that challenge's id, code, salt, issued ledger, and issued time. |
 | `verify(workIdOrSealRef)` | Public timeline for the canonical work id. |
+| `getConfig()` | Public read of admin, challenge TTL, and `minMilestoneIntervalSecs`. |
 
-The same five functions are exported at the package root and use the client from `configureHisseki`.
+The same functions are exported at the package root and use the client from `configureHisseki`.
 
 Also exported: `sha256Hex`, `isValidChallengeCode`, `deriveChallengeCode`, `formatWorkExplorerUrl`, `formatDuration`, the relayer classes, `InMemoryMockTransport`, and the record types (`WorkRecord`, `ChallengeRecord`, `MilestoneRecord`, `SealRecord`, `VerificationTimeline`, `HissekiNetwork`, …).
 

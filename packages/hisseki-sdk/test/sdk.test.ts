@@ -5,8 +5,11 @@ import {
   Keypair,
   Networks,
   Operation,
+  SorobanDataBuilder,
   TransactionBuilder,
+  nativeToScVal,
   rpc,
+  xdr,
 } from '@stellar/stellar-sdk';
 import { describe, expect, it } from 'vitest';
 import {
@@ -15,9 +18,13 @@ import {
   HissekiClient,
   HissekiProtocolError,
   InMemoryMockTransport,
+  MAX_MIN_MILESTONE_INTERVAL_SECS,
+  hissekiErrorFromMessage,
   OpenZeppelinRelayerAdapter,
   SorobanTransport,
   configureHisseki,
+  decodeConfig,
+  decodeSeal,
   decodeVerificationBundle,
   canonicalWorkId,
   deriveChallengeCode,
@@ -144,10 +151,18 @@ describe('HissekiClient protocol', () => {
       artist: ARTIST,
     });
 
-    const sealed = await api.sealWork(workId, FINAL_HASH, TIMELAPSE_HASH, { artist: ARTIST });
+    const sealing = await api.issueChallenge(workId, { caller: ARTIST });
+    const sealed = await api.sealWork(workId, sealing.challenge.challengeId, FINAL_HASH, TIMELAPSE_HASH, {
+      artist: ARTIST,
+    });
     expect(sealed.seal.milestoneCount).toBe(2);
     expect(sealed.seal.spanSeconds).toBe(86_400 + 30);
     expect(sealed.seal.timelapseHash).toBe(TIMELAPSE_HASH);
+    expect(sealed.seal.challengeId).toBe(sealing.challenge.challengeId);
+    expect(sealed.seal.challengeCode).toBe(sealing.challenge.code);
+    expect(sealed.seal.challengeSalt).toBe(sealing.challenge.salt);
+    expect(sealed.seal.challengeIssuedLedger).toBe(sealing.challenge.issuedLedger);
+    expect(sealed.seal.challengeIssuedAt).toBe(sealing.challenge.issuedAt);
     expect(sealed.work.status).toBe('sealed');
     expect(sealed.work.openedAt).toBe(opened.work.openedAt);
 
@@ -162,6 +177,12 @@ describe('HissekiClient protocol', () => {
     expect(timeline.explorer.transactions.length).toBeGreaterThanOrEqual(4);
     expect(timeline.explorer.transactions[0]?.url).toContain('stellar.expert/explorer/testnet/tx/');
     expect(timeline.seal?.finalExportHash).toBe(FINAL_HASH);
+    expect(timeline.seal?.challengeCode).toBe(sealing.challenge.code);
+    expect(await api.getConfig()).toEqual({
+      admin: 'GADMIN',
+      challengeTtlSecs: 1800,
+      minMilestoneIntervalSecs: 0,
+    });
   });
 
   it('exposes the same methods as functions after configureHisseki', async () => {
@@ -172,7 +193,8 @@ describe('HissekiClient protocol', () => {
     await recordMilestone(opened.work.workId, challenge.challenge.challengeId, [HASH_A], 'mark', {
       artist: ARTIST,
     });
-    await sealWork(opened.work.workId, FINAL_HASH, undefined, { artist: ARTIST });
+    const sealing = await issueChallenge(opened.work.workId, { caller: ARTIST });
+    await sealWork(opened.work.workId, sealing.challenge.challengeId, FINAL_HASH, undefined, { artist: ARTIST });
     const timeline = await verify(opened.work.workId);
     expect(timeline.status).toBe('sealed');
     expect(timeline.seal?.timelapseHash).toBeUndefined();
@@ -213,15 +235,16 @@ describe('HissekiClient protocol', () => {
 
     const empty = new HissekiClient({ transport: new InMemoryMockTransport() });
     const emptyId = (await empty.openWork(ARTIST, { workId: 'empty' })).work.workId;
-    await expect(empty.sealWork(emptyId, FINAL_HASH)).rejects.toMatchObject({ code: 'InvalidInput' });
-    await expect(empty.sealWork(emptyId, FINAL_HASH, undefined, { artist: ARTIST })).rejects.toMatchObject({
+    await expect(empty.sealWork(emptyId, '1', FINAL_HASH)).rejects.toMatchObject({ code: 'InvalidInput' });
+    await expect(empty.sealWork(emptyId, '1', FINAL_HASH, undefined, { artist: ARTIST })).rejects.toMatchObject({
       code: 'NoMilestones',
     });
 
-    await expect(api.sealWork(workId, FINAL_HASH)).rejects.toMatchObject({ code: 'InvalidInput' });
-    await api.sealWork(workId, FINAL_HASH, undefined, { artist: ARTIST });
+    await expect(api.sealWork(workId, '1', FINAL_HASH)).rejects.toMatchObject({ code: 'InvalidInput' });
+    const sealing = await api.issueChallenge(workId, { caller: ARTIST });
+    await api.sealWork(workId, sealing.challenge.challengeId, FINAL_HASH, undefined, { artist: ARTIST });
     await expect(api.issueChallenge(workId, { caller: ARTIST })).rejects.toMatchObject({ code: 'WorkAlreadySealed' });
-    await expect(api.sealWork(workId, HASH_B, undefined, { artist: ARTIST })).rejects.toMatchObject({
+    await expect(api.sealWork(workId, sealing.challenge.challengeId, HASH_B, undefined, { artist: ARTIST })).rejects.toMatchObject({
       code: 'WorkAlreadySealed',
     });
     await expect(api.recordMilestone(workId, '9', [HASH_A], 'after', { artist: ARTIST })).rejects.toMatchObject({
@@ -275,6 +298,86 @@ describe('HissekiClient protocol', () => {
     const wide = (await api.openWork(ARTIST, { workId: 'wide' })).work.workId;
     const longLived = await api.issueChallenge(wide, { caller: ARTIST });
     expect(longLived.challenge.expiresAt - longLived.challenge.issuedAt).toBe(7200);
+  });
+
+  it('seals only with the live challenge and copies it onto the seal', async () => {
+    const { transport, client: api } = client();
+    transport.challengeTtlSecs = 60;
+    const workId = (await api.openWork(ARTIST, { workId: 'seal-c1' })).work.workId;
+    const opening = await api.issueChallenge(workId, { caller: ARTIST });
+    await api.recordMilestone(workId, opening.challenge.challengeId, [HASH_A], 'study', { artist: ARTIST });
+
+    await expect(api.sealWork(workId, opening.challenge.challengeId, FINAL_HASH, undefined, { artist: ARTIST })).rejects.toMatchObject({
+      code: 'ChallengeNotFound',
+    });
+    await expect(api.sealWork(workId, '99', FINAL_HASH, undefined, { artist: ARTIST })).rejects.toMatchObject({
+      code: 'ChallengeNotFound',
+    });
+
+    const stale = await api.issueChallenge(workId, { caller: ARTIST });
+    const live = await api.issueChallenge(workId, { caller: ARTIST });
+    await expect(api.sealWork(workId, stale.challenge.challengeId, FINAL_HASH, undefined, { artist: ARTIST })).rejects.toMatchObject({
+      code: 'ChallengeNotFound',
+    });
+
+    transport.advance(61, 1);
+    await expect(api.sealWork(workId, live.challenge.challengeId, FINAL_HASH, undefined, { artist: ARTIST })).rejects.toMatchObject({
+      code: 'ChallengeExpired',
+    });
+    await expect(api.sealWork(workId, live.challenge.challengeId, FINAL_HASH, undefined, { artist: ARTIST })).rejects.toMatchObject({
+      code: 'ChallengeExpired',
+    });
+
+    const fresh = await api.issueChallenge(workId, { caller: ARTIST });
+    transport.advance(60, 1);
+    const sealed = await api.sealWork(workId, fresh.challenge.challengeId, FINAL_HASH, undefined, { artist: ARTIST });
+    expect(sealed.seal.challengeId).toBe(fresh.challenge.challengeId);
+    expect(sealed.seal.challengeCode).toBe(fresh.challenge.code);
+    expect(sealed.seal.challengeSalt).toBe(fresh.challenge.salt);
+    expect(sealed.seal.challengeIssuedAt).toBe(fresh.challenge.issuedAt);
+    const timeline = await api.verify(workId);
+    expect(timeline.seal?.challengeCode).toBe(fresh.challenge.code);
+    await expect(
+      api.recordMilestone(workId, fresh.challenge.challengeId, [HASH_B], 'again', { artist: ARTIST }),
+    ).rejects.toMatchObject({ code: 'WorkAlreadySealed' });
+  });
+
+  it('enforces minMilestoneIntervalSecs and admin bounds', async () => {
+    const transport = new InMemoryMockTransport({ admin: 'GADMIN', minMilestoneIntervalSecs: 100 });
+    const api = new HissekiClient({ transport });
+    expect(await api.getConfig()).toMatchObject({ minMilestoneIntervalSecs: 100 });
+    const workId = (await api.openWork(ARTIST, { workId: 'paced' })).work.workId;
+    const first = await api.issueChallenge(workId, { caller: ARTIST });
+    const recorded = await api.recordMilestone(workId, first.challenge.challengeId, [HASH_A], 'first', {
+      artist: ARTIST,
+    });
+    const second = await api.issueChallenge(workId, { caller: ARTIST });
+    await expect(
+      api.recordMilestone(workId, second.challenge.challengeId, [HASH_B], 'early', { artist: ARTIST }),
+    ).rejects.toMatchObject({ code: 'MilestoneTooSoon' });
+    transport.advance(99, 1);
+    await expect(
+      api.recordMilestone(workId, second.challenge.challengeId, [HASH_B], 'early', { artist: ARTIST }),
+    ).rejects.toMatchObject({ code: 'MilestoneTooSoon' });
+    transport.advance(1, 1);
+    const accepted = await api.recordMilestone(workId, second.challenge.challengeId, [HASH_B], 'on-time', {
+      artist: ARTIST,
+    });
+    expect(accepted.milestone.timestamp - recorded.milestone.timestamp).toBe(100);
+
+    expect(() => transport.setMinMilestoneInterval(STRANGER, 0)).toThrow(HissekiProtocolError);
+    expect(() => transport.setMinMilestoneInterval('GADMIN', -1)).toThrow(HissekiProtocolError);
+    expect(() => transport.setMinMilestoneInterval('GADMIN', MAX_MIN_MILESTONE_INTERVAL_SECS + 1)).toThrow(
+      HissekiProtocolError,
+    );
+    transport.setMinMilestoneInterval('GADMIN', 0);
+    expect((await api.getConfig()).minMilestoneIntervalSecs).toBe(0);
+    const third = await api.issueChallenge(workId, { caller: ARTIST });
+    const rapid = await api.recordMilestone(workId, third.challenge.challengeId, [HASH_A], 'rapid', {
+      artist: ARTIST,
+    });
+    expect(rapid.milestone.index).toBe(2);
+    expect(hissekiErrorFromMessage('HostError: Error(Contract, #9)')?.code).toBe('MilestoneTooSoon');
   });
 });
 
@@ -550,6 +653,11 @@ describe('contract return decoding and RPC verify', () => {
       sealedAt: 1_700_086_490,
       spanSeconds: 86_430,
       milestoneCount: 2,
+      challengeId: '3',
+      challengeCode: 'HK-ULUF',
+      challengeSalt: '0102030405060708090a0b0c0d0e0f10',
+      challengeIssuedLedger: 200,
+      challengeIssuedAt: 1_700_086_000,
     };
     const verified = {
       artist: ARTIST,
@@ -573,5 +681,175 @@ describe('contract return decoding and RPC verify', () => {
     expect(error.code).toBe('WorkNotFound');
     expect(error.message).toContain('ab'.repeat(32));
     expect(error.message).toContain('no work record was synthesized');
+  });
+
+  it('decodes a seal record and config, including the closing challenge', () => {
+    const salt = new Uint8Array([1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16]);
+    const seal = decodeSeal({
+      work_id: `${ARTIST}/piece`,
+      final_export_hash: new Uint8Array(32).fill(0x33),
+      timelapse_hash: null,
+      sealed_ledger: 220,
+      sealed_at: 1_700_086_490,
+      span_seconds: 86_430,
+      milestone_count: 2,
+      challenge_id: 3n,
+      challenge_code: 'HK-ULUF',
+      challenge_salt: salt,
+      challenge_issued_ledger: 200,
+      challenge_issued_at: 1_700_086_000,
+    });
+    expect(seal.challengeId).toBe('3');
+    expect(seal.challengeCode).toBe('HK-ULUF');
+    expect(seal.challengeSalt).toBe('0102030405060708090a0b0c0d0e0f10');
+    expect(decodeConfig([ARTIST, 1800, 0])).toEqual({
+      admin: ARTIST,
+      challengeTtlSecs: 1800,
+      minMilestoneIntervalSecs: 0,
+    });
+    expect(
+      decodeConfig({
+        admin: ARTIST,
+        challenge_ttl_secs: 60,
+        min_milestone_interval_secs: 100,
+      }),
+    ).toEqual({
+      admin: ARTIST,
+      challengeTtlSecs: 60,
+      minMilestoneIntervalSecs: 100,
+    });
+  });
+
+  it('rejects issueChallenge with the real submission error and never returns a simulated challenge', async () => {
+    const artist = Keypair.random().publicKey();
+    const workId = `${artist}/sketch`;
+    const contractId = 'CADQOBYHA4DQOBYHA4DQOBYHA4DQOBYHA4DQOBYHA4DQOBYHA4DQP5KR';
+    const simulatedCode = 'HK-SIM1';
+    const confirmedCode = 'HK-REAL';
+
+    function challengeVal(code: string): xdr.ScVal {
+      return nativeToScVal({
+        challenge_id: 7n,
+        work_id: workId,
+        code,
+        salt: new Uint8Array(16).fill(4),
+        issued_ledger: 100,
+        issued_at: 1_700_000_000,
+        expires_at: 1_700_001_800,
+      });
+    }
+
+    function simulation(): rpc.Api.SimulateTransactionSuccessResponse {
+      return {
+        id: 'sim',
+        latestLedger: 10,
+        events: [],
+        _parsed: true,
+        minResourceFee: '100',
+        transactionData: new SorobanDataBuilder(),
+        result: { auth: [], retval: challengeVal(simulatedCode) },
+      };
+    }
+
+    function transport(options: {
+      relayer: { submitSorobanCall: () => Promise<{ hash: string; status: 'pending' | 'error' | 'success' | 'mock'; raw?: unknown }> };
+      getTransaction?: () => Promise<rpc.Api.GetTransactionResponse>;
+      confirmationAttempts?: number;
+    }) {
+      return new SorobanTransport({
+        contractId,
+        network: 'testnet',
+        sourceAccount: artist,
+        confirmationAttempts: options.confirmationAttempts ?? 1,
+        confirmationDelayMs: 0,
+        relayer: options.relayer,
+        rpc: {
+          async getAccount() {
+            return { accountId: () => artist, sequenceNumber: () => '1' };
+          },
+          async simulateTransaction() {
+            return simulation();
+          },
+          getTransaction: options.getTransaction,
+        },
+      });
+    }
+
+    const rpcError = new Error('soroban rpc sendTransaction failed: tx_insufficient_fee');
+    const throwing = transport({
+      relayer: {
+        async submitSorobanCall() {
+          throw rpcError;
+        },
+      },
+    });
+    await expect(throwing.issueChallenge({ workId, caller: artist })).rejects.toBe(rpcError);
+
+    const statusError = transport({
+      relayer: {
+        async submitSorobanCall() {
+          return {
+            hash: 'ab'.repeat(32),
+            status: 'error' as const,
+            raw: { message: 'tx_bad_seq' },
+          };
+        },
+      },
+    });
+    await expect(statusError.issueChallenge({ workId, caller: artist })).rejects.toThrow('tx_bad_seq');
+
+    const unconfirmed = transport({
+      confirmationAttempts: 2,
+      relayer: {
+        async submitSorobanCall() {
+          return { hash: 'cd'.repeat(32), status: 'pending' as const };
+        },
+      },
+      async getTransaction() {
+        return {
+          status: rpc.Api.GetTransactionStatus.NOT_FOUND,
+          txHash: 'cd'.repeat(32),
+          latestLedger: 11,
+          latestLedgerCloseTime: 1,
+          oldestLedger: 1,
+          oldestLedgerCloseTime: 1,
+        };
+      },
+    });
+    await expect(unconfirmed.issueChallenge({ workId, caller: artist })).rejects.toThrow(
+      /did not yield a confirmed issue_challenge result; refusing a simulated value/,
+    );
+
+    const anchored = transport({
+      relayer: {
+        async submitSorobanCall() {
+          return { hash: 'ef'.repeat(32), status: 'pending' as const };
+        },
+      },
+      async getTransaction() {
+        return {
+          status: rpc.Api.GetTransactionStatus.SUCCESS,
+          txHash: 'ef'.repeat(32),
+          latestLedger: 12,
+          latestLedgerCloseTime: 1,
+          oldestLedger: 1,
+          oldestLedgerCloseTime: 1,
+          ledger: 12,
+          createdAt: 1,
+          applicationOrder: 1,
+          feeBump: false,
+          envelopeXdr: {} as rpc.Api.GetSuccessfulTransactionResponse['envelopeXdr'],
+          resultXdr: {} as rpc.Api.GetSuccessfulTransactionResponse['resultXdr'],
+          resultMetaXdr: {} as rpc.Api.GetSuccessfulTransactionResponse['resultMetaXdr'],
+          returnValue: challengeVal(confirmedCode),
+          events: { transactionEventsXdr: [], contractEventsXdr: [] },
+        };
+      },
+    });
+    const issued = await anchored.issueChallenge({ workId, caller: artist });
+    expect(issued.confirmed).toBe(true);
+    expect(issued.challenge.code).toBe(confirmedCode);
+    expect(issued.challenge.code).not.toBe(simulatedCode);
+    expect(issued.txHash).toBe('ef'.repeat(32));
   });
 });
