@@ -1,9 +1,11 @@
 import {
   DEFAULT_CHALLENGE_TTL_SECS,
+  DEFAULT_MIN_MILESTONE_INTERVAL_SECS,
   MAX_CHALLENGE_TTL_SECS,
   MAX_EVIDENCE_HASHES,
   MAX_LABEL_BYTES,
   MAX_MILESTONES,
+  MAX_MIN_MILESTONE_INTERVAL_SECS,
   MIN_CHALLENGE_TTL_SECS,
   MIN_EVIDENCE_HASHES,
   MIN_MILESTONES_TO_SEAL,
@@ -25,6 +27,7 @@ import type {
   IssueChallengeResult,
   MilestoneRecord,
   OpenWorkResult,
+  ProtocolConfig,
   ProtocolTransport,
   RecordMilestoneResult,
   SealRecord,
@@ -66,6 +69,11 @@ export interface InMemoryMockOptions {
   ledgerSequence?: number;
   /** Protocol admin. May issue challenges the same way the on-chain admin can. */
   admin?: string;
+  /**
+   * Minimum seconds between milestones. `0` (the default) matches a demo deploy
+   * and allows back-to-back records. Maximum is 604800.
+   */
+  minMilestoneIntervalSecs?: number;
 }
 
 /**
@@ -78,6 +86,7 @@ export class InMemoryMockTransport implements ProtocolTransport {
   readonly contractId: string;
   admin: string;
   challengeTtlSecs: number;
+  minMilestoneIntervalSecs: number;
   private ledgerSequence: number;
   private ledgerTimestamp: number;
   private nonce = 1n;
@@ -88,9 +97,11 @@ export class InMemoryMockTransport implements ProtocolTransport {
     this.contractId = options.contractId ?? DEFAULT_CONTRACT;
     this.admin = options.admin ?? 'GADMINHISSEKI';
     this.challengeTtlSecs = options.challengeTtlSecs ?? DEFAULT_CHALLENGE_TTL_SECS;
+    this.minMilestoneIntervalSecs = options.minMilestoneIntervalSecs ?? DEFAULT_MIN_MILESTONE_INTERVAL_SECS;
     this.ledgerSequence = options.ledgerSequence ?? 100;
     this.ledgerTimestamp = options.now ?? 1_700_000_000;
     this.assertTtl(this.challengeTtlSecs);
+    this.assertInterval(this.minMilestoneIntervalSecs);
   }
 
   now(): number {
@@ -116,6 +127,25 @@ export class InMemoryMockTransport implements ProtocolTransport {
     }
     this.assertTtl(ttlSecs);
     this.challengeTtlSecs = ttlSecs;
+  }
+
+  setMinMilestoneInterval(caller: string, intervalSecs: number): void {
+    if (caller !== this.admin) {
+      throw new HissekiProtocolError(
+        'Unauthorized',
+        'Only the protocol admin can change the milestone interval',
+      );
+    }
+    this.assertInterval(intervalSecs);
+    this.minMilestoneIntervalSecs = intervalSecs;
+  }
+
+  async getConfig(): Promise<ProtocolConfig> {
+    return {
+      admin: this.admin,
+      challengeTtlSecs: this.challengeTtlSecs,
+      minMilestoneIntervalSecs: this.minMilestoneIntervalSecs,
+    };
   }
 
   async openWork(input: {
@@ -167,9 +197,8 @@ export class InMemoryMockTransport implements ProtocolTransport {
       throw new HissekiProtocolError('Unauthorized', 'Only the artist or the protocol admin can issue a challenge');
     }
     this.requireInProcess(stored.work);
-    if (stored.work.milestoneCount >= MAX_MILESTONES) {
-      throw new HissekiProtocolError('InvalidInput', `A work can hold at most ${MAX_MILESTONES} milestones`);
-    }
+    // The 64-milestone cap is enforced in recordMilestone. A full work can
+    // still mint the closing challenge that sealWork consumes.
     if (stored.activeChallengeId) {
       stored.challenges.delete(stored.activeChallengeId);
       stored.activeChallengeId = undefined;
@@ -253,6 +282,16 @@ export class InMemoryMockTransport implements ProtocolTransport {
     if (this.ledgerTimestamp >= active.record.expiresAt) {
       throw new HissekiProtocolError('ChallengeExpired', `Challenge ${active.record.code} has expired`);
     }
+    if (stored.milestones.length > 0 && this.minMilestoneIntervalSecs > 0) {
+      const previous = stored.milestones[stored.milestones.length - 1]!;
+      const earliest = previous.timestamp + this.minMilestoneIntervalSecs;
+      if (this.ledgerTimestamp < earliest) {
+        throw new HissekiProtocolError(
+          'MilestoneTooSoon',
+          `Next milestone for ${input.workId} is available at ${earliest}`,
+        );
+      }
+    }
     active.used = true;
     const milestone: MilestoneRecord = {
       index: stored.milestones.length,
@@ -287,6 +326,7 @@ export class InMemoryMockTransport implements ProtocolTransport {
 
   async sealWork(input: {
     workId: string;
+    challengeId: string;
     finalExportHash: string;
     timelapseHash?: string;
     artist?: string;
@@ -302,6 +342,22 @@ export class InMemoryMockTransport implements ProtocolTransport {
     if (stored.milestones.length < MIN_MILESTONES_TO_SEAL) {
       throw new HissekiProtocolError('NoMilestones', 'Seal requires at least one recorded milestone');
     }
+    if (stored.activeChallengeId !== input.challengeId) {
+      throw new HissekiProtocolError(
+        'ChallengeNotFound',
+        `Challenge ${input.challengeId} is not the active challenge`,
+      );
+    }
+    const active = stored.challenges.get(input.challengeId);
+    if (!active || active.used) {
+      throw new HissekiProtocolError('ChallengeNotFound', `Challenge ${input.challengeId} is not active`);
+    }
+    // Inclusive of expiresAt, matching `timestamp <= challenge.expires_at` on chain.
+    if (this.ledgerTimestamp > active.record.expiresAt) {
+      throw new HissekiProtocolError('ChallengeExpired', `Challenge ${active.record.code} has expired`);
+    }
+    active.used = true;
+    stored.activeChallengeId = undefined;
     const first = stored.milestones[0]!;
     const spanSeconds = this.ledgerTimestamp - first.timestamp;
     const seal: SealRecord = {
@@ -314,6 +370,11 @@ export class InMemoryMockTransport implements ProtocolTransport {
       sealedAt: this.ledgerTimestamp,
       spanSeconds,
       milestoneCount: stored.milestones.length,
+      challengeId: active.record.challengeId,
+      challengeCode: active.record.code,
+      challengeSalt: active.record.salt,
+      challengeIssuedLedger: active.record.issuedLedger,
+      challengeIssuedAt: active.record.issuedAt,
     };
     stored.seal = seal;
     stored.work = {
@@ -326,7 +387,6 @@ export class InMemoryMockTransport implements ProtocolTransport {
       spanSeconds,
       activeChallengeId: undefined,
     };
-    stored.activeChallengeId = undefined;
     const txHash = await this.txHash('seal', input.workId);
     stored.transactions.push({ hash: txHash, url: '', label: 'seal_work' });
     return {
@@ -373,6 +433,19 @@ export class InMemoryMockTransport implements ProtocolTransport {
       throw new HissekiProtocolError(
         'InvalidInput',
         `challenge TTL must be an integer in ${MIN_CHALLENGE_TTL_SECS}..=${MAX_CHALLENGE_TTL_SECS}`,
+      );
+    }
+  }
+
+  private assertInterval(intervalSecs: number): void {
+    if (
+      !Number.isInteger(intervalSecs) ||
+      intervalSecs < 0 ||
+      intervalSecs > MAX_MIN_MILESTONE_INTERVAL_SECS
+    ) {
+      throw new HissekiProtocolError(
+        'InvalidInput',
+        `milestone interval must be an integer in 0..=${MAX_MIN_MILESTONE_INTERVAL_SECS}`,
       );
     }
   }

@@ -15,6 +15,7 @@ import type {
   IssueChallengeResult,
   OpenWorkOptions,
   OpenWorkResult,
+  ProtocolConfig,
   ProtocolTransport,
   RecordMilestoneOptions,
   RecordMilestoneResult,
@@ -142,12 +143,14 @@ export class HissekiClient {
 
   async sealWork(
     workId: string,
+    challengeId: number | string,
     finalExportHash: string,
     timelapseHash?: string,
     options?: SealWorkOptions,
   ): Promise<SealWorkResult>;
   async sealWork(
     workId: string,
+    challengeId: number | string,
     finalExportHash: string,
     timelapseHashOrOptions?: string | SealWorkOptions,
     options?: SealWorkOptions,
@@ -158,11 +161,17 @@ export class HissekiClient {
     const resolved = (typeof timelapseHashOrOptions === 'object' ? timelapseHashOrOptions : options) ?? {};
     return this.transport.sealWork({
       workId,
+      challengeId: parseChallengeId(challengeId),
       finalExportHash: normalizeHash(finalExportHash, 'finalExportHash'),
       timelapseHash: timelapseHash ? normalizeHash(timelapseHash, 'timelapseHash') : undefined,
       artist: resolved.artist,
       signerSecret: resolved.signerSecret,
     });
+  }
+
+  /** Walletless read of the admin, challenge TTL, and milestone interval. */
+  getConfig(): Promise<ProtocolConfig> {
+    return this.transport.getConfig();
   }
 
   /** Public read. No account, no signature, no relayer. */
