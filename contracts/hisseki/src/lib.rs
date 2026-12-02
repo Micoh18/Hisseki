@@ -12,12 +12,15 @@ use soroban_sdk::{
     panic_with_error, Address, Bytes, BytesN, Env, String, Symbol, Vec,
 };
 
-const CHALLENGE_DOMAIN: &[u8] = b"HISSEKI/CHALLENGE/v1";
+const CHALLENGE_DOMAIN: &[u8] = b"HISSEKI/CHALLENGE/v2";
 pub(crate) const CHALLENGE_ALPHABET: &[u8; 32] = b"23456789ABCDEFGHJKLMNPQRSTUVWXYZ";
 
 pub(crate) const MIN_CHALLENGE_TTL_SECS: u64 = 60;
 pub(crate) const MAX_CHALLENGE_TTL_SECS: u64 = 7_200;
-pub(crate) const MAX_WORK_ID_BYTES: u32 = 64;
+/// Local slug supplied to `open_work`. The stored id is `artist/slug`.
+pub(crate) const MAX_SLUG_BYTES: u32 = 64;
+/// `strkey` (56) + `/` + slug (64) = 121. 128 leaves a little room.
+pub(crate) const MAX_CANONICAL_WORK_ID_BYTES: u32 = 128;
 pub(crate) const MAX_LABEL_BYTES: u32 = 64;
 pub(crate) const MIN_EVIDENCE_HASHES: u32 = 1;
 pub(crate) const MAX_EVIDENCE_HASHES: u32 = 8;
@@ -84,6 +87,8 @@ pub struct Work {
     pub opened_ledger: u32,
     pub opened_at: u64,
     pub milestone_count: u32,
+    /// The one live challenge for this work, if any. Replaced on the next issue.
+    pub active_challenge_id: Option<u64>,
     pub final_export_hash: Option<BytesN<32>>,
     pub timelapse_hash: Option<BytesN<32>>,
     pub sealed_ledger: Option<u32>,
@@ -97,6 +102,8 @@ pub struct Challenge {
     pub challenge_id: u64,
     pub work_id: String,
     pub code: String,
+    /// 16 bytes from `env.prng()`, published so the code stays reproducible.
+    pub salt: BytesN<16>,
     pub issued_ledger: u32,
     pub issued_at: u64,
     pub expires_at: u64,
@@ -109,6 +116,7 @@ pub struct Milestone {
     pub work_id: String,
     pub challenge_id: u64,
     pub challenge_code: String,
+    pub salt: BytesN<16>,
     pub challenge_issued_ledger: u32,
     pub challenge_issued_at: u64,
     pub ledger: u32,
@@ -134,6 +142,7 @@ pub struct SealRecord {
 /// on-chain equivalent: absent or present.
 #[contracttype]
 #[derive(Clone, Debug, Eq, PartialEq)]
+#[allow(clippy::large_enum_variant)]
 pub enum SealState {
     Unsealed,
     Sealed(SealRecord),
@@ -167,6 +176,7 @@ pub struct ChallengeIssued {
     pub work_id: String,
     pub challenge_id: u64,
     pub code: String,
+    pub salt: BytesN<16>,
     pub issued_ledger: u32,
     pub issued_at: u64,
     pub expires_at: u64,
@@ -180,6 +190,7 @@ pub struct MilestoneRecorded {
     pub index: u32,
     pub challenge_id: u64,
     pub challenge_code: String,
+    pub salt: BytesN<16>,
     pub ledger: u32,
     pub timestamp: u64,
 }
@@ -218,22 +229,29 @@ impl HissekiContract {
         work_id: String,
         medium: Symbol,
     ) -> Result<Work, HissekiError> {
-        validate_work_id(&work_id)?;
+        // `work_id` is the artist's local slug. The stored key is `artist/slug`,
+        // so a third party cannot occupy a human-readable id.
+        validate_slug(&work_id)?;
+        if medium == Symbol::new(&env, "") {
+            return Err(HissekiError::InvalidInput);
+        }
         artist.require_auth();
 
-        let key = DataKey::Work(work_id.clone());
+        let canonical = canonical_work_id(&env, &artist, &work_id)?;
+        let key = DataKey::Work(canonical.clone());
         if env.storage().persistent().has(&key) {
             return Err(HissekiError::WorkAlreadyExists);
         }
 
         let work = Work {
             artist: artist.clone(),
-            work_id: work_id.clone(),
+            work_id: canonical.clone(),
             medium: medium.clone(),
             status: WorkStatus::InProcess,
             opened_ledger: env.ledger().sequence(),
             opened_at: env.ledger().timestamp(),
             milestone_count: 0,
+            active_challenge_id: None,
             final_export_hash: None,
             timelapse_hash: None,
             sealed_ledger: None,
@@ -245,7 +263,7 @@ impl HissekiContract {
         extend_instance(&env);
 
         WorkOpened {
-            work_id,
+            work_id: canonical,
             artist,
             medium,
             opened_ledger: work.opened_ledger,
@@ -257,15 +275,18 @@ impl HissekiContract {
     }
 
     /// Artist or protocol admin (relayer) may mint a single-use challenge.
+    /// A work holds at most one live challenge. Issuing again drops the previous
+    /// one, so an artist can request a fresh code without waiting out the TTL
+    /// and cannot grind several codes in parallel.
     pub fn issue_challenge(
         env: Env,
         work_id: String,
         caller: Address,
     ) -> Result<Challenge, HissekiError> {
-        validate_work_id(&work_id)?;
+        validate_canonical_work_id(&work_id)?;
         caller.require_auth();
 
-        let work = load_work(&env, &work_id)?;
+        let mut work = load_work(&env, &work_id)?;
         if work.status != WorkStatus::InProcess {
             return Err(HissekiError::WorkAlreadySealed);
         }
@@ -277,22 +298,29 @@ impl HissekiContract {
             return Err(HissekiError::InvalidInput);
         }
 
+        invalidate_active_challenge(&env, &work_id, work.active_challenge_id);
+
         let ttl = load_ttl(&env);
         let challenge_id = take_nonce(&env);
         let issued_ledger = env.ledger().sequence();
         let issued_at = env.ledger().timestamp();
-        let code = derive_challenge_code(
-            &env,
-            &work_id,
-            issued_ledger,
-            issued_at,
-            challenge_id,
-            &env.current_contract_address(),
-        );
+        // Host-seeded per invocation. Published on the challenge, so anyone can
+        // recompute `HK-XXXX` without predicting it before inclusion.
+        let salt_bytes: [u8; 16] = env.prng().gen();
+        let salt = BytesN::from_array(&env, &salt_bytes);
+        let code = derive_challenge_code(&env, &ChallengeParts {
+            work_id: &work_id,
+            ledger_sequence: issued_ledger,
+            ledger_timestamp: issued_at,
+            nonce: challenge_id,
+            salt: &salt,
+            contract_address: &env.current_contract_address(),
+        });
         let challenge = Challenge {
             challenge_id,
             work_id: work_id.clone(),
             code: code.clone(),
+            salt: salt.clone(),
             issued_ledger,
             issued_at,
             expires_at: issued_at.saturating_add(ttl),
@@ -304,12 +332,16 @@ impl HissekiContract {
         env.storage()
             .temporary()
             .extend_ttl(&key, live_ledgers, live_ledgers);
+
+        work.active_challenge_id = Some(challenge_id);
+        save_work(&env, &work);
         extend_instance(&env);
 
         ChallengeIssued {
             work_id,
             challenge_id,
             code,
+            salt,
             issued_ledger,
             issued_at,
             expires_at: challenge.expires_at,
@@ -326,7 +358,7 @@ impl HissekiContract {
         evidence_hashes: Vec<BytesN<32>>,
         label: String,
     ) -> Result<Milestone, HissekiError> {
-        validate_work_id(&work_id)?;
+        validate_canonical_work_id(&work_id)?;
         validate_label(&label)?;
         validate_evidence(&evidence_hashes)?;
 
@@ -337,6 +369,9 @@ impl HissekiContract {
         }
         if work.milestone_count >= MAX_MILESTONES {
             return Err(HissekiError::InvalidInput);
+        }
+        if work.active_challenge_id != Some(challenge_id) {
+            return Err(HissekiError::ChallengeNotFound);
         }
 
         let key = DataKey::ActiveChallenge(work_id.clone(), challenge_id);
@@ -358,6 +393,7 @@ impl HissekiContract {
             work_id: work_id.clone(),
             challenge_id,
             challenge_code: challenge.code.clone(),
+            salt: challenge.salt.clone(),
             challenge_issued_ledger: challenge.issued_ledger,
             challenge_issued_at: challenge.issued_at,
             ledger: env.ledger().sequence(),
@@ -372,6 +408,7 @@ impl HissekiContract {
             .extend_ttl(&milestone_key, TTL_THRESHOLD, TTL_EXTEND_TO);
 
         work.milestone_count = index.saturating_add(1);
+        work.active_challenge_id = None;
         save_work(&env, &work);
         extend_instance(&env);
 
@@ -380,6 +417,7 @@ impl HissekiContract {
             index,
             challenge_id,
             challenge_code: challenge.code,
+            salt: challenge.salt,
             ledger: milestone.ledger,
             timestamp: milestone.timestamp,
         }
@@ -394,7 +432,7 @@ impl HissekiContract {
         final_export_hash: BytesN<32>,
         timelapse_hash: Option<BytesN<32>>,
     ) -> Result<SealRecord, HissekiError> {
-        validate_work_id(&work_id)?;
+        validate_canonical_work_id(&work_id)?;
         let mut work = load_work(&env, &work_id)?;
         work.artist.require_auth();
         if work.status != WorkStatus::InProcess {
@@ -409,14 +447,17 @@ impl HissekiContract {
         let sealed_ledger = env.ledger().sequence();
         let span_seconds = sealed_at.saturating_sub(first.timestamp);
 
+        invalidate_active_challenge(&env, &work_id, work.active_challenge_id);
         work.status = WorkStatus::Sealed;
         work.final_export_hash = Some(final_export_hash.clone());
         work.timelapse_hash = timelapse_hash.clone();
         work.sealed_ledger = Some(sealed_ledger);
         work.sealed_at = Some(sealed_at);
         work.span_seconds = Some(span_seconds);
+        work.active_challenge_id = None;
         save_work(&env, &work);
-        extend_instance(&env);
+        // Keep the work and every milestone on the same archive horizon.
+        extend_archive(&env, &work_id, work.milestone_count);
 
         let seal = SealRecord {
             work_id: work_id.clone(),
@@ -443,7 +484,7 @@ impl HissekiContract {
 
     /// Public, walletless read of the full audit trail.
     pub fn verify(env: Env, work_id: String) -> Result<VerificationBundle, HissekiError> {
-        validate_work_id(&work_id)?;
+        validate_canonical_work_id(&work_id)?;
         let work = load_work(&env, &work_id)?;
         let mut milestones = Vec::new(&env);
         for index in 0..work.milestone_count {
@@ -494,18 +535,79 @@ impl HissekiContract {
         extend_instance(&env);
         Ok(())
     }
+
+    /// Anyone may refresh the persistent TTL of a work and its milestones.
+    /// No auth: a gallery, relayer, or verifier can keep a sealed proof alive.
+    pub fn extend_work_ttl(env: Env, work_id: String) -> Result<(), HissekiError> {
+        validate_canonical_work_id(&work_id)?;
+        let work = load_work(&env, &work_id)?;
+        extend_archive(&env, &work_id, work.milestone_count);
+        Ok(())
+    }
 }
 
 fn ttl_in_bounds(ttl_secs: u64) -> bool {
     (MIN_CHALLENGE_TTL_SECS..=MAX_CHALLENGE_TTL_SECS).contains(&ttl_secs)
 }
 
-fn validate_work_id(work_id: &String) -> Result<(), HissekiError> {
-    let len = work_id.len();
-    if len == 0 || len > MAX_WORK_ID_BYTES {
+fn validate_slug(slug: &String) -> Result<(), HissekiError> {
+    let len = slug.len();
+    if len == 0 || len > MAX_SLUG_BYTES || contains_byte(&slug.to_bytes(), b'/') {
         return Err(HissekiError::InvalidInput);
     }
     Ok(())
+}
+
+/// Canonical ids are `artist/slug` and are what `verify` takes.
+fn validate_canonical_work_id(work_id: &String) -> Result<(), HissekiError> {
+    let len = work_id.len();
+    if len == 0 || len > MAX_CANONICAL_WORK_ID_BYTES {
+        return Err(HissekiError::InvalidInput);
+    }
+    let bytes = work_id.to_bytes();
+    let mut slash_at: Option<u32> = None;
+    let mut i = 0u32;
+    while i < bytes.len() {
+        if bytes.get(i) == Some(b'/') {
+            if slash_at.is_some() {
+                return Err(HissekiError::InvalidInput);
+            }
+            slash_at = Some(i);
+        }
+        i += 1;
+    }
+    match slash_at {
+        Some(at) if at > 0 && at + 1 < bytes.len() => Ok(()),
+        _ => Err(HissekiError::InvalidInput),
+    }
+}
+
+fn contains_byte(bytes: &Bytes, needle: u8) -> bool {
+    let mut i = 0u32;
+    while i < bytes.len() {
+        if bytes.get(i) == Some(needle) {
+            return true;
+        }
+        i += 1;
+    }
+    false
+}
+
+pub(crate) fn canonical_work_id(
+    env: &Env,
+    artist: &Address,
+    slug: &String,
+) -> Result<String, HissekiError> {
+    let mut bytes = artist.to_string().to_bytes();
+    bytes.push_back(b'/');
+    bytes.append(&slug.to_bytes());
+    if bytes.len() > MAX_CANONICAL_WORK_ID_BYTES {
+        return Err(HissekiError::InvalidInput);
+    }
+    let len = bytes.len() as usize;
+    let mut buf = [0u8; MAX_CANONICAL_WORK_ID_BYTES as usize];
+    bytes.copy_into_slice(&mut buf[..len]);
+    Ok(String::from_bytes(env, &buf[..len]))
 }
 
 fn validate_label(label: &String) -> Result<(), HissekiError> {
@@ -517,7 +619,7 @@ fn validate_label(label: &String) -> Result<(), HissekiError> {
 
 fn validate_evidence(hashes: &Vec<BytesN<32>>) -> Result<(), HissekiError> {
     let len = hashes.len();
-    if len < MIN_EVIDENCE_HASHES || len > MAX_EVIDENCE_HASHES {
+    if !(MIN_EVIDENCE_HASHES..=MAX_EVIDENCE_HASHES).contains(&len) {
         return Err(HissekiError::InvalidInput);
     }
     Ok(())
@@ -590,6 +692,39 @@ fn load_milestone(env: &Env, work_id: &String, index: u32) -> Result<Milestone, 
         .ok_or(HissekiError::WorkNotFound)
 }
 
+fn extend_archive(env: &Env, work_id: &String, milestone_count: u32) {
+    let work_key = DataKey::Work(work_id.clone());
+    env.storage()
+        .persistent()
+        .extend_ttl(&work_key, TTL_THRESHOLD, TTL_EXTEND_TO);
+    for index in 0..milestone_count {
+        let key = DataKey::Milestone(work_id.clone(), index);
+        env.storage()
+            .persistent()
+            .extend_ttl(&key, TTL_THRESHOLD, TTL_EXTEND_TO);
+    }
+    extend_instance(env);
+}
+
+fn invalidate_active_challenge(env: &Env, work_id: &String, challenge_id: Option<u64>) {
+    let Some(challenge_id) = challenge_id else {
+        return;
+    };
+    let key = DataKey::ActiveChallenge(work_id.clone(), challenge_id);
+    if env.storage().temporary().has(&key) {
+        env.storage().temporary().remove(&key);
+    }
+}
+
+pub(crate) struct ChallengeParts<'a> {
+    pub work_id: &'a String,
+    pub ledger_sequence: u32,
+    pub ledger_timestamp: u64,
+    pub nonce: u64,
+    pub salt: &'a BytesN<16>,
+    pub contract_address: &'a Address,
+}
+
 fn append_u32(env: &Env, buf: &mut Bytes, value: u32) {
     buf.append(&Bytes::from_array(env, &value.to_be_bytes()));
 }
@@ -611,28 +746,26 @@ fn append_lp_string(env: &Env, buf: &mut Bytes, value: &String) {
     append_lp_raw(env, buf, &value.to_bytes());
 }
 
-/// `HK-XXXX` from SHA-256 over the canonical preimage. Never uses `env.prng()`.
+/// `HK-XXXX` from SHA-256 over the canonical preimage.
 ///
-/// Preimage (big-endian, each byte string length-prefixed with a u32):
-/// `domain || work_id || ledger_sequence || ledger_timestamp || nonce || contract_address`
+/// The 16-byte salt is drawn from `env.prng()` at inclusion and stored on the
+/// challenge. It is the only use of the PRNG. The code itself is the hash, so
+/// a verifier recomputes it from the published fields and does not need the PRNG.
+///
+/// Preimage (big-endian; byte strings are u32-length-prefixed):
+/// `domain || work_id || ledger_sequence || ledger_timestamp || nonce || salt || contract_address`
 ///
 /// The four characters are `ALPHABET[digest[i] & 31]` for `i` in `0..4`.
 /// Alphabet is the 32-character unambiguous set (no `0`, `O`, `1`, `I`).
-pub(crate) fn derive_challenge_code(
-    env: &Env,
-    work_id: &String,
-    ledger_sequence: u32,
-    ledger_timestamp: u64,
-    nonce: u64,
-    contract_address: &Address,
-) -> String {
+pub(crate) fn derive_challenge_code(env: &Env, parts: &ChallengeParts<'_>) -> String {
     let mut preimage = Bytes::new(env);
     append_lp_slice(env, &mut preimage, CHALLENGE_DOMAIN);
-    append_lp_string(env, &mut preimage, work_id);
-    append_u32(env, &mut preimage, ledger_sequence);
-    append_u64(env, &mut preimage, ledger_timestamp);
-    append_u64(env, &mut preimage, nonce);
-    append_lp_string(env, &mut preimage, &contract_address.to_string());
+    append_lp_string(env, &mut preimage, parts.work_id);
+    append_u32(env, &mut preimage, parts.ledger_sequence);
+    append_u64(env, &mut preimage, parts.ledger_timestamp);
+    append_u64(env, &mut preimage, parts.nonce);
+    append_lp_raw(env, &mut preimage, &Bytes::from_array(env, &parts.salt.to_array()));
+    append_lp_string(env, &mut preimage, &parts.contract_address.to_string());
 
     let digest = env.crypto().sha256(&preimage);
     code_from_digest(env, &digest)

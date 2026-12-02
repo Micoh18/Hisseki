@@ -1,6 +1,7 @@
 extern crate std;
 
 use super::*;
+use soroban_sdk::testutils::storage::{Instance as _, Persistent as _};
 use soroban_sdk::testutils::{Address as _, Events, Ledger as _};
 use soroban_sdk::{vec, Address, BytesN, Env, IntoVal, String, Symbol, Vec};
 
@@ -51,6 +52,16 @@ fn code_bytes(code: &String) -> [u8; 7] {
     out
 }
 
+fn open(env: &Env, api: &HissekiContractClient<'_>, artist: &Address, slug: &str) -> String {
+    let slug_s = s(env, slug);
+    let opened = api.open_work(artist, &slug_s, &medium(env));
+    let expected = canonical_work_id(env, artist, &slug_s).unwrap();
+    assert_eq!(opened.work_id, expected);
+    assert!(opened.active_challenge_id.is_none());
+    assert_eq!(env.events().all().events().len(), 1);
+    opened.work_id
+}
+
 fn assert_hk(code: &String) {
     let bytes = code_bytes(code);
     assert_eq!(&bytes[0..3], b"HK-");
@@ -70,15 +81,14 @@ fn full_lifecycle_across_ledgers_then_verify() {
     env.mock_all_auths();
     let api = client(&env, &contract_id);
     let artist = Address::generate(&env);
-    let work_id = s(&env, "sketch-01");
+    let work_id = open(&env, &api, &artist, "sketch-01");
 
-    let opened = api.open_work(&artist, &work_id, &medium(&env));
+    let opened = api.verify(&work_id).work;
     assert_eq!(opened.artist, artist);
     assert_eq!(opened.status, WorkStatus::InProcess);
     assert_eq!(opened.milestone_count, 0);
     assert_eq!(opened.opened_ledger, 100);
     assert_eq!(opened.opened_at, 1_700_000_000);
-    assert_eq!(env.events().all().events().len(), 1);
 
     let opening = api.issue_challenge(&work_id, &artist);
     assert_eq!(opening.challenge_id, 1);
@@ -86,6 +96,20 @@ fn full_lifecycle_across_ledgers_then_verify() {
     assert_eq!(opening.issued_at, 1_700_000_000);
     assert_eq!(opening.expires_at, 1_700_000_000 + 1800);
     assert_hk(&opening.code);
+    assert_eq!(opening.salt.len(), 16);
+    assert_eq!(opening.work_id, work_id);
+    let expected_code = derive_challenge_code(
+        &env,
+        &ChallengeParts {
+            work_id: &work_id,
+            ledger_sequence: opening.issued_ledger,
+            ledger_timestamp: opening.issued_at,
+            nonce: opening.challenge_id,
+            salt: &opening.salt,
+            contract_address: &contract_id,
+        },
+    );
+    assert_eq!(opening.code, expected_code);
     assert!(env.as_contract(&contract_id, || {
         env.storage()
             .temporary()
@@ -103,6 +127,7 @@ fn full_lifecycle_across_ledgers_then_verify() {
     assert_eq!(first.index, 0);
     assert_eq!(first.challenge_code, opening.code);
     assert_eq!(first.challenge_issued_ledger, 100);
+    assert_eq!(first.salt, opening.salt);
     assert_eq!(first.challenge_issued_at, 1_700_000_000);
     assert_eq!(first.ledger, 110);
     assert_eq!(first.timestamp, 1_700_000_060);
@@ -175,8 +200,7 @@ fn expired_challenge_is_rejected_and_not_consumed_as_success() {
     env.mock_all_auths();
     let api = client(&env, &contract_id);
     let artist = Address::generate(&env);
-    let work_id = s(&env, "expiring");
-    api.open_work(&artist, &work_id, &medium(&env));
+    let work_id = open(&env, &api, &artist, "expiring");
     let challenge = api.issue_challenge(&work_id, &artist);
 
     advance(&env, 59, 1);
@@ -209,8 +233,7 @@ fn challenge_replay_is_rejected() {
     env.mock_all_auths();
     let api = client(&env, &contract_id);
     let artist = Address::generate(&env);
-    let work_id = s(&env, "replay");
-    api.open_work(&artist, &work_id, &medium(&env));
+    let work_id = open(&env, &api, &artist, "replay");
     let challenge = api.issue_challenge(&work_id, &artist);
     api.record_milestone(
         &work_id,
@@ -233,7 +256,7 @@ fn unauthorized_callers_are_rejected() {
     let api = client(&env, &contract_id);
     let artist = Address::generate(&env);
     let stranger = Address::generate(&env);
-    let work_id = s(&env, "private");
+    let slug = s(&env, "private");
     let med = medium(&env);
 
     env.mock_auths(&[soroban_sdk::testutils::MockAuth {
@@ -241,11 +264,12 @@ fn unauthorized_callers_are_rejected() {
         invoke: &soroban_sdk::testutils::MockAuthInvoke {
             contract: &contract_id,
             fn_name: "open_work",
-            args: (&artist, work_id.clone(), med.clone()).into_val(&env),
+            args: (&artist, slug.clone(), med.clone()).into_val(&env),
             sub_invokes: &[],
         },
     }]);
-    api.open_work(&artist, &work_id, &med);
+    let opened = api.open_work(&artist, &slug, &med);
+    let work_id = opened.work_id;
 
     env.mock_all_auths();
     let challenge = api.issue_challenge(&work_id, &artist);
@@ -327,8 +351,7 @@ fn sealed_work_rejects_further_mutation() {
     env.mock_all_auths();
     let api = client(&env, &contract_id);
     let artist = Address::generate(&env);
-    let work_id = s(&env, "final");
-    api.open_work(&artist, &work_id, &medium(&env));
+    let work_id = open(&env, &api, &artist, "final");
 
     let missing = api.try_seal_work(&work_id, &hash(&env, 1), &None);
     assert_eq!(missing, Err(Ok(HissekiError::NoMilestones)));
@@ -366,19 +389,76 @@ fn challenge_code_uses_unambiguous_alphabet_and_known_vector() {
     let env = Env::default();
     let work_id = s(&env, "work-1");
     let contract = Address::from_str(&env, KNOWN_CONTRACT);
-    let code = derive_challenge_code(&env, &work_id, 100, 1_700_000_000, 1, &contract);
-    assert_eq!(code, s(&env, "HK-UA7K"));
+    let salt = BytesN::from_array(
+        &env,
+        &[1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16],
+    );
+    let code = derive_challenge_code(
+        &env,
+        &ChallengeParts {
+            work_id: &work_id,
+            ledger_sequence: 100,
+            ledger_timestamp: 1_700_000_000,
+            nonce: 1,
+            salt: &salt,
+            contract_address: &contract,
+        },
+    );
+    assert_eq!(code, s(&env, "HK-ULUF"));
     assert_hk(&code);
 
-    let again = derive_challenge_code(&env, &work_id, 100, 1_700_000_000, 1, &contract);
+    let again = derive_challenge_code(
+        &env,
+        &ChallengeParts {
+            work_id: &work_id,
+            ledger_sequence: 100,
+            ledger_timestamp: 1_700_000_000,
+            nonce: 1,
+            salt: &salt,
+            contract_address: &contract,
+        },
+    );
     assert_eq!(code, again);
-    let other_nonce = derive_challenge_code(&env, &work_id, 100, 1_700_000_000, 2, &contract);
+    let other_nonce = derive_challenge_code(
+        &env,
+        &ChallengeParts {
+            work_id: &work_id,
+            ledger_sequence: 100,
+            ledger_timestamp: 1_700_000_000,
+            nonce: 2,
+            salt: &salt,
+            contract_address: &contract,
+        },
+    );
     assert_ne!(code, other_nonce);
     assert_hk(&other_nonce);
+    let other_salt = BytesN::from_array(&env, &[16; 16]);
+    assert_ne!(
+        code,
+        derive_challenge_code(
+            &env,
+            &ChallengeParts {
+                work_id: &work_id,
+                ledger_sequence: 100,
+                ledger_timestamp: 1_700_000_000,
+                nonce: 1,
+                salt: &other_salt,
+                contract_address: &contract,
+            },
+        )
+    );
 
     for nonce in 1..40u64 {
         assert_hk(&derive_challenge_code(
-            &env, &work_id, 100, 1_700_000_000, nonce, &contract,
+            &env,
+            &ChallengeParts {
+                work_id: &work_id,
+                ledger_sequence: 100,
+                ledger_timestamp: 1_700_000_000,
+                nonce,
+                salt: &salt,
+                contract_address: &contract,
+            },
         ));
     }
 
@@ -407,12 +487,18 @@ fn input_bounds_and_ttl_bounds_are_enforced() {
     let long = api.try_open_work(&artist, &too_long, &med);
     assert_eq!(long, Err(Ok(HissekiError::InvalidInput)));
 
-    let work_id = s(&env, &"b".repeat(64));
-    api.open_work(&artist, &work_id, &med);
-    let duplicate = api.try_open_work(&artist, &work_id, &med);
+    let slug = s(&env, &"b".repeat(64));
+    let opened = api.open_work(&artist, &slug, &med);
+    let work_id = opened.work_id;
+    assert!(work_id.len() > MAX_SLUG_BYTES);
+    let duplicate = api.try_open_work(&artist, &slug, &med);
     assert_eq!(duplicate, Err(Ok(HissekiError::WorkAlreadyExists)));
-    let missing = api.try_verify(&s(&env, "missing-work"));
+    let missing = api.try_verify(&canonical_work_id(&env, &artist, &s(&env, "missing-work")).unwrap());
     assert_eq!(missing, Err(Ok(HissekiError::WorkNotFound)));
+    let bare = api.try_verify(&s(&env, "missing-work"));
+    assert_eq!(bare, Err(Ok(HissekiError::InvalidInput)));
+    let slashed = api.try_open_work(&artist, &s(&env, "a/b"), &med);
+    assert_eq!(slashed, Err(Ok(HissekiError::InvalidInput)));
 
     let challenge = api.issue_challenge(&work_id, &artist);
     let mut eight = Vec::new(&env);
@@ -462,8 +548,7 @@ fn milestone_cap_is_64() {
     env.mock_all_auths();
     let api = client(&env, &contract_id);
     let artist = Address::generate(&env);
-    let work_id = s(&env, "many");
-    api.open_work(&artist, &work_id, &medium(&env));
+    let work_id = open(&env, &api, &artist, "many");
 
     for i in 0..64u32 {
         let challenge = api.issue_challenge(&work_id, &artist);
@@ -499,8 +584,7 @@ fn in_process_verify_reports_elapsed_span_without_a_seal() {
     env.mock_all_auths();
     let api = client(&env, &contract_id);
     let artist = Address::generate(&env);
-    let work_id = s(&env, "open");
-    api.open_work(&artist, &work_id, &medium(&env));
+    let work_id = open(&env, &api, &artist, "open");
 
     let early = api.verify(&work_id);
     assert_eq!(early.milestone_count, 0);
@@ -522,4 +606,136 @@ fn in_process_verify_reports_elapsed_span_without_a_seal() {
     assert_eq!(bundle.work.status, WorkStatus::InProcess);
     assert_eq!(bundle.span_seconds, 600);
     assert_eq!(bundle.milestone_count, 2);
+}
+
+#[test]
+fn empty_medium_is_rejected() {
+    let (env, _admin, contract_id) = setup(1800);
+    env.mock_all_auths();
+    let api = client(&env, &contract_id);
+    let artist = Address::generate(&env);
+    let empty = Symbol::new(&env, "");
+    let rejected = api.try_open_work(&artist, &s(&env, "blank"), &empty);
+    assert_eq!(rejected, Err(Ok(HissekiError::InvalidInput)));
+    let opened = api.open_work(&artist, &s(&env, "blank"), &medium(&env));
+    assert_eq!(opened.medium, medium(&env));
+}
+
+#[test]
+fn a_new_challenge_replaces_the_previous_active_one() {
+    let (env, _admin, contract_id) = setup(1800);
+    env.mock_all_auths();
+    let api = client(&env, &contract_id);
+    let artist = Address::generate(&env);
+    let work_id = open(&env, &api, &artist, "one-live");
+
+    let first = api.issue_challenge(&work_id, &artist);
+    let second = api.issue_challenge(&work_id, &artist);
+    assert_ne!(first.challenge_id, second.challenge_id);
+    assert_ne!(first.salt, second.salt);
+    assert_ne!(first.code, second.code);
+    assert_eq!(first.issued_ledger, second.issued_ledger);
+    assert_eq!(first.issued_at, second.issued_at);
+
+    assert!(!env.as_contract(&contract_id, || {
+        env.storage()
+            .temporary()
+            .has(&DataKey::ActiveChallenge(work_id.clone(), first.challenge_id))
+    }));
+    assert!(env.as_contract(&contract_id, || {
+        env.storage()
+            .temporary()
+            .has(&DataKey::ActiveChallenge(work_id.clone(), second.challenge_id))
+    }));
+    let stored: Work = env.as_contract(&contract_id, || {
+        env.storage()
+            .persistent()
+            .get(&DataKey::Work(work_id.clone()))
+            .unwrap()
+    });
+    assert_eq!(stored.active_challenge_id, Some(second.challenge_id));
+
+    let stale = api.try_record_milestone(
+        &work_id,
+        &first.challenge_id,
+        &hashes(&env, 1),
+        &s(&env, "old"),
+    );
+    assert_eq!(stale, Err(Ok(HissekiError::ChallengeNotFound)));
+
+    let milestone = api.record_milestone(
+        &work_id,
+        &second.challenge_id,
+        &hashes(&env, 2),
+        &s(&env, "fresh"),
+    );
+    assert_eq!(milestone.salt, second.salt);
+    assert_eq!(milestone.challenge_code, second.code);
+}
+
+#[test]
+fn work_ids_are_bound_to_the_artist() {
+    let (env, _admin, contract_id) = setup(1800);
+    env.mock_all_auths();
+    let api = client(&env, &contract_id);
+    let artist = Address::generate(&env);
+    let other = Address::generate(&env);
+    let slug = s(&env, "mona-lisa");
+
+    let first = api.open_work(&artist, &slug, &medium(&env));
+    let second = api.open_work(&other, &slug, &medium(&env));
+    assert_ne!(first.work_id, second.work_id);
+    assert_eq!(first.work_id, canonical_work_id(&env, &artist, &slug).unwrap());
+    assert_eq!(second.work_id, canonical_work_id(&env, &other, &slug).unwrap());
+    assert_eq!(api.verify(&first.work_id).work.artist, artist);
+    assert_eq!(api.verify(&second.work_id).work.artist, other);
+
+    let forged = api.try_open_work(&other, &first.work_id, &medium(&env));
+    assert_eq!(forged, Err(Ok(HissekiError::InvalidInput)));
+}
+
+fn persistent_ttl(env: &Env, contract_id: &Address, key: &DataKey) -> u32 {
+    env.as_contract(contract_id, || env.storage().persistent().get_ttl(key))
+}
+
+fn age_until_ttl_is_short(env: &Env, contract_id: &Address, key: &DataKey) {
+    let remaining = persistent_ttl(env, contract_id, key);
+    let sequence = env.ledger().sequence();
+    env.ledger()
+        .set_sequence_number(sequence + remaining - 1_000);
+}
+
+#[test]
+fn seal_and_permissionless_extend_refresh_the_whole_archive() {
+    let (env, _admin, contract_id) = setup(1800);
+    env.mock_all_auths();
+    let api = client(&env, &contract_id);
+    let artist = Address::generate(&env);
+    let work_id = open(&env, &api, &artist, "archive");
+    let challenge = api.issue_challenge(&work_id, &artist);
+    api.record_milestone(&work_id, &challenge.challenge_id, &hashes(&env, 1), &s(&env, "mark"));
+
+    let work_key = DataKey::Work(work_id.clone());
+    let milestone_key = DataKey::Milestone(work_id.clone(), 0);
+    age_until_ttl_is_short(&env, &contract_id, &milestone_key);
+    assert!(persistent_ttl(&env, &contract_id, &milestone_key) < TTL_THRESHOLD);
+
+    api.seal_work(&work_id, &hash(&env, 9), &None);
+    assert!(persistent_ttl(&env, &contract_id, &work_key) >= TTL_EXTEND_TO - 10);
+    assert!(persistent_ttl(&env, &contract_id, &milestone_key) >= TTL_EXTEND_TO - 10);
+    let instance_ttl = env.as_contract(&contract_id, || env.storage().instance().get_ttl());
+    assert!(instance_ttl >= TTL_EXTEND_TO - 10);
+
+    age_until_ttl_is_short(&env, &contract_id, &milestone_key);
+    env.mock_auths(&[]);
+    api.extend_work_ttl(&work_id);
+    assert!(env.auths().is_empty());
+    assert!(persistent_ttl(&env, &contract_id, &work_key) >= TTL_EXTEND_TO - 10);
+    assert!(persistent_ttl(&env, &contract_id, &milestone_key) >= TTL_EXTEND_TO - 10);
+
+    let missing = canonical_work_id(&env, &artist, &s(&env, "absent")).unwrap();
+    assert_eq!(
+        api.try_extend_work_ttl(&missing),
+        Err(Ok(HissekiError::WorkNotFound))
+    );
 }
