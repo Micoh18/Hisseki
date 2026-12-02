@@ -233,6 +233,9 @@ pub struct WorkSealed {
     pub sealed_at: u64,
     pub span_seconds: u64,
     pub milestone_count: u32,
+    /// Closing challenge consumed by this seal.
+    pub challenge_id: u64,
+    pub challenge_code: String,
 }
 
 #[contractimpl]
@@ -336,9 +339,8 @@ impl HissekiContract {
         if caller != work.artist && caller != admin {
             return Err(HissekiError::Unauthorized);
         }
-        if work.milestone_count >= MAX_MILESTONES {
-            return Err(HissekiError::InvalidInput);
-        }
+        // The 64-milestone cap lives in `record_milestone` only. A full archive
+        // still needs one live challenge so `seal_work` can close it.
 
         invalidate_active_challenge(&env, &work_id, work.active_challenge_id);
 
@@ -559,7 +561,9 @@ impl HissekiContract {
             sealed_ledger,
             sealed_at,
             span_seconds,
-            milestone_count: work.milestone_count,
+            milestone_count: seal.milestone_count,
+            challenge_id: seal.challenge_id,
+            challenge_code: seal.challenge_code.clone(),
         }
         .publish(&env);
 

@@ -61,7 +61,7 @@ Artists authorize the call (classic account or passkey smart account). The relay
 import { HissekiClient, OpenZeppelinRelayerAdapter } from '@hisseki/sdk';
 
 const hisseki = new HissekiClient({
-  contractId: 'CDIYKEUWRKZXUQH52P7UMIMUTFP5VKCEJPRRVKMUZJ3UYQFZMKZ2W55B',
+  contractId: 'CDRTWLTRSNLIOWHD6CG4HMTFS2JXJ7GW4BZETJ6TLFDNYGC4API5PUHA',
   network: 'testnet',
   sourceAccount: 'G...SIMULATION_SOURCE',
   signerSecret: process.env.ARTIST_SECRET, // or supply auth from a passkey wallet
@@ -102,10 +102,11 @@ The audited build is deployed on Stellar Testnet. `get_config` on this id return
 
 | Field | Value |
 | --- | --- |
-| Contract ID | `CDIYKEUWRKZXUQH52P7UMIMUTFP5VKCEJPRRVKMUZJ3UYQFZMKZ2W55B` |
+| Contract ID | `CDRTWLTRSNLIOWHD6CG4HMTFS2JXJ7GW4BZETJ6TLFDNYGC4API5PUHA` |
 | Admin | `GBUJEX7PEDSLR6ZM6BPA2IF4FFDY2W2OYPVA3IHQXVE4OUZO3XIDKGJZ` |
-| WASM hash | `bd8003ad5941d9b2702221665c31498eac58e932ae63bc385c57101b5aa191a3` |
-| Stellar Expert | https://stellar.expert/explorer/testnet/contract/CDIYKEUWRKZXUQH52P7UMIMUTFP5VKCEJPRRVKMUZJ3UYQFZMKZ2W55B |
+| WASM hash | `13e2936d1426eed61cc67de457efa6b41b92ab54c30e5ae079091c7b65dbecb4` |
+| WASM size | 21288 bytes (optimized) |
+| Stellar Expert | https://stellar.expert/explorer/testnet/contract/CDRTWLTRSNLIOWHD6CG4HMTFS2JXJ7GW4BZETJ6TLFDNYGC4API5PUHA |
 
 `sealWork(workId, challengeId, finalExportHash, timelapseHash?, options?)` consumes the live challenge for that work. Pass the `challengeId` from a fresh `issueChallenge` that has not already been used for a milestone.
 
@@ -116,7 +117,7 @@ Class: `HissekiClient`
 | Method | Role |
 | --- | --- |
 | `openWork(artist, options?)` | Artist opens a work. `options.workId` is a slug. The result's `work.workId` is `artist/slug`. |
-| `issueChallenge(workId, options?)` | Artist or protocol admin mints `HK-XXXX`. `options.caller` is required. A new challenge replaces the live one. Submission failure throws; a simulated code is never returned. |
+| `issueChallenge(workId, options?)` | Artist or protocol admin mints `HK-XXXX`. `options.caller` is required. A new challenge replaces the live one. Still allowed after 64 milestones so the work can be sealed. Submission failure throws; a simulated code is never returned. |
 | `recordMilestone(workId, challengeId, evidenceHashes, label, options?)` | Artist consumes the active challenge. The mock requires `options.artist`. Honors `minMilestoneIntervalSecs`. |
 | `sealWork(workId, challengeId, finalExportHash, timelapseHash?, options?)` | Artist seals with the live challenge. At least one milestone. The mock requires `options.artist`. The seal carries that challenge's id, code, salt, issued ledger, and issued time. |
 | `verify(workIdOrSealRef)` | Public timeline for the canonical work id. |

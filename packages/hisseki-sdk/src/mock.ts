@@ -197,9 +197,8 @@ export class InMemoryMockTransport implements ProtocolTransport {
       throw new HissekiProtocolError('Unauthorized', 'Only the artist or the protocol admin can issue a challenge');
     }
     this.requireInProcess(stored.work);
-    if (stored.work.milestoneCount >= MAX_MILESTONES) {
-      throw new HissekiProtocolError('InvalidInput', `A work can hold at most ${MAX_MILESTONES} milestones`);
-    }
+    // The 64-milestone cap is enforced in recordMilestone. A full work can
+    // still mint the closing challenge that sealWork consumes.
     if (stored.activeChallengeId) {
       stored.challenges.delete(stored.activeChallengeId);
       stored.activeChallengeId = undefined;

@@ -1,6 +1,7 @@
 extern crate std;
 
 use super::*;
+use soroban_sdk::events::Event as _;
 use soroban_sdk::testutils::storage::{Instance as _, Persistent as _};
 use soroban_sdk::testutils::{Address as _, Events, Ledger as _};
 use soroban_sdk::{vec, Address, BytesN, Env, IntoVal, String, Symbol, Vec};
@@ -634,11 +635,55 @@ fn milestone_cap_is_64() {
         assert_eq!(milestone.index, i);
     }
 
-    let overflow = api.try_issue_challenge(&work_id, &artist);
+    let open_archive = api.verify(&work_id);
+    assert_eq!(open_archive.milestone_count, 64);
+    assert_eq!(open_archive.work.status, WorkStatus::InProcess);
+    assert_eq!(open_archive.span_seconds, 63);
+
+    // A full archive can still mint the challenge `seal_work` consumes.
+    let closing = api.issue_challenge(&work_id, &artist);
+    let overflow = api.try_record_milestone(
+        &work_id,
+        &closing.challenge_id,
+        &hashes(&env, 1),
+        &s(&env, "overflow"),
+    );
     assert_eq!(overflow, Err(Ok(HissekiError::InvalidInput)));
+    assert_eq!(api.verify(&work_id).milestone_count, 64);
+    assert!(env.as_contract(&contract_id, || {
+        env.storage().temporary().has(&DataKey::ActiveChallenge(
+            work_id.clone(),
+            closing.challenge_id,
+        ))
+    }));
+
+    let final_hash = hash(&env, 9);
+    let seal = api.seal_work(&work_id, &closing.challenge_id, &final_hash, &None);
+    assert_eq!(seal.milestone_count, 64);
+    assert_eq!(seal.challenge_id, closing.challenge_id);
+    assert_eq!(seal.challenge_code, closing.code);
+    let published = WorkSealed {
+        work_id: work_id.clone(),
+        final_export_hash: final_hash.clone(),
+        sealed_ledger: seal.sealed_ledger,
+        sealed_at: seal.sealed_at,
+        span_seconds: seal.span_seconds,
+        milestone_count: 64,
+        challenge_id: closing.challenge_id,
+        challenge_code: closing.code.clone(),
+    };
+    assert_eq!(
+        env.events().all().events(),
+        std::vec![published.to_xdr(&env, &contract_id)]
+    );
     let bundle = api.verify(&work_id);
+    assert_eq!(bundle.work.status, WorkStatus::Sealed);
     assert_eq!(bundle.milestone_count, 64);
-    assert_eq!(bundle.span_seconds, 63);
+    let SealState::Sealed(sealed) = bundle.seal else {
+        panic!("expected a seal record");
+    };
+    assert_eq!(sealed.challenge_id, closing.challenge_id);
+    assert_eq!(sealed.challenge_code, closing.code);
 }
 
 #[test]

@@ -18,6 +18,7 @@ import {
   HissekiClient,
   HissekiProtocolError,
   InMemoryMockTransport,
+  MAX_MILESTONES,
   MAX_MIN_MILESTONE_INTERVAL_SECS,
   hissekiErrorFromMessage,
   OpenZeppelinRelayerAdapter,
@@ -378,6 +379,37 @@ describe('HissekiClient protocol', () => {
     });
     expect(rapid.milestone.index).toBe(2);
     expect(hissekiErrorFromMessage('HostError: Error(Contract, #9)')?.code).toBe('MilestoneTooSoon');
+  });
+
+  it('seals a 64-milestone work and rejects a 65th record', async () => {
+    const { client: api } = client();
+    const workId = (await api.openWork(ARTIST, { workId: 'full-archive' })).work.workId;
+    for (let index = 0; index < MAX_MILESTONES; index += 1) {
+      const challenge = await api.issueChallenge(workId, { caller: ARTIST });
+      const recorded = await api.recordMilestone(workId, challenge.challenge.challengeId, [HASH_A], 'step', {
+        artist: ARTIST,
+      });
+      expect(recorded.milestone.index).toBe(index);
+    }
+
+    const closing = await api.issueChallenge(workId, { caller: ARTIST });
+    await expect(
+      api.recordMilestone(workId, closing.challenge.challengeId, [HASH_B], 'overflow', { artist: ARTIST }),
+    ).rejects.toMatchObject({ code: 'InvalidInput' });
+    expect((await api.verify(workId)).milestoneCount).toBe(MAX_MILESTONES);
+    expect((await api.verify(workId)).status).toBe('in_process');
+
+    const sealed = await api.sealWork(workId, closing.challenge.challengeId, FINAL_HASH, undefined, {
+      artist: ARTIST,
+    });
+    expect(sealed.work.status).toBe('sealed');
+    expect(sealed.seal.milestoneCount).toBe(MAX_MILESTONES);
+    expect(sealed.seal.challengeId).toBe(closing.challenge.challengeId);
+    expect(sealed.seal.challengeCode).toBe(closing.challenge.code);
+    const timeline = await api.verify(workId);
+    expect(timeline.status).toBe('sealed');
+    expect(timeline.milestoneCount).toBe(64);
+    expect(timeline.seal?.challengeCode).toBe(closing.challenge.code);
   });
 });
 

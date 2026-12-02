@@ -52,13 +52,13 @@ Verified live on Stellar Testnet. `get_config` returned this admin, a 1800-secon
 
 | Field | Value |
 | --- | --- |
-| Contract ID | `CDIYKEUWRKZXUQH52P7UMIMUTFP5VKCEJPRRVKMUZJ3UYQFZMKZ2W55B` |
+| Contract ID | `CDRTWLTRSNLIOWHD6CG4HMTFS2JXJ7GW4BZETJ6TLFDNYGC4API5PUHA` |
 | Admin | `GBUJEX7PEDSLR6ZM6BPA2IF4FFDY2W2OYPVA3IHQXVE4OUZO3XIDKGJZ` |
-| WASM hash | `bd8003ad5941d9b2702221665c31498eac58e932ae63bc385c57101b5aa191a3` |
-| WASM size | 21169 bytes (optimized) |
-| Deploy transaction | [`2852c35863926939eddeedc3d2905e49478281ae98779587624c88364f2c5b1f`](https://stellar.expert/explorer/testnet/tx/2852c35863926939eddeedc3d2905e49478281ae98779587624c88364f2c5b1f) |
-| WASM upload transaction | [`651ef50d981ccd9d05acc65612aa08d051dabbf67e74320cda0613e0e87ff775`](https://stellar.expert/explorer/testnet/tx/651ef50d981ccd9d05acc65612aa08d051dabbf67e74320cda0613e0e87ff775) |
-| Stellar Expert | https://stellar.expert/explorer/testnet/contract/CDIYKEUWRKZXUQH52P7UMIMUTFP5VKCEJPRRVKMUZJ3UYQFZMKZ2W55B |
+| WASM hash | `13e2936d1426eed61cc67de457efa6b41b92ab54c30e5ae079091c7b65dbecb4` |
+| WASM size | 21288 bytes (optimized) |
+| Deploy transaction | [`d6b755b83160e4d9ddd19bb06ce8bbe8df7ee099ce4a19eb0cd67215589ad85d`](https://stellar.expert/explorer/testnet/tx/d6b755b83160e4d9ddd19bb06ce8bbe8df7ee099ce4a19eb0cd67215589ad85d) |
+| WASM upload transaction | [`5a1e1ec5eb80a0d34b2109caff2112fc360fc1c2d94f9dbacc429477dcb12512`](https://stellar.expert/explorer/testnet/tx/5a1e1ec5eb80a0d34b2109caff2112fc360fc1c2d94f9dbacc429477dcb12512) |
+| Stellar Expert | https://stellar.expert/explorer/testnet/contract/CDRTWLTRSNLIOWHD6CG4HMTFS2JXJ7GW4BZETJ6TLFDNYGC4API5PUHA |
 
 Constructor arguments: `--admin GBUJEX7PEDSLR6ZM6BPA2IF4FFDY2W2OYPVA3IHQXVE4OUZO3XIDKGJZ --challenge_ttl_secs 1800 --min_milestone_interval_secs 0`.
 
@@ -68,8 +68,8 @@ Constructor arguments: `--admin GBUJEX7PEDSLR6ZM6BPA2IF4FFDY2W2OYPVA3IHQXVE4OUZO
 | --- | --- | --- |
 | `__constructor(admin, challenge_ttl_secs, min_milestone_interval_secs)` | deploy only | Sets admin, challenge TTL, milestone interval, and counters. Cannot be called again. Interval must be `0..=604800`. `0` disables the gap. |
 | `open_work(artist, work_id, medium)` | `artist` | Opens an `InProcess` work. `work_id` is a local slug (1..=64 bytes, no `/`). The stored id is `artist/slug`. Empty `medium` is rejected. |
-| `issue_challenge(work_id, caller)` | artist **or** admin | Mints one `HK-XXXX` challenge for the canonical id. Replaces any live challenge. Single-use, expires after the TTL. |
-| `record_milestone(work_id, challenge_id, evidence_hashes, label)` | artist | Consumes the active challenge and appends an immutable milestone (max 64). When a previous milestone exists and the interval is non-zero, the ledger timestamp must be at least `previous.timestamp + min_milestone_interval_secs`. Otherwise `MilestoneTooSoon`. The challenge is not consumed on that error. |
+| `issue_challenge(work_id, caller)` | artist **or** admin | Mints one `HK-XXXX` challenge for the canonical id. Replaces any live challenge. Single-use, expires after the TTL. Still allowed after 64 milestones, so a full work can obtain the closing challenge. |
+| `record_milestone(work_id, challenge_id, evidence_hashes, label)` | artist | Consumes the active challenge and appends an immutable milestone (max 64). A 65th record returns `InvalidInput` and does not consume the challenge. When a previous milestone exists and the interval is non-zero, the ledger timestamp must be at least `previous.timestamp + min_milestone_interval_secs`. Otherwise `MilestoneTooSoon`. The challenge is not consumed on that error. |
 | `seal_work(work_id, challenge_id, final_export_hash, timelapse_hash)` | artist | Seals the work with the live challenge. Requires at least one milestone. Consumes that challenge and stores its id, code, salt, issued ledger, and issued timestamp on the persistent work and on `SealRecord`. Extends TTL on the work and every milestone. |
 | `verify(work_id)` | none | Returns the work, every milestone, the seal if present (including the closing challenge), span, and count. `work_id` is the canonical `artist/slug`. |
 | `get_config()` | none | Returns `Config { admin, challenge_ttl_secs, min_milestone_interval_secs }`. |
@@ -124,4 +124,4 @@ Validity for a milestone is `env.ledger().timestamp() < expires_at`, with `expir
 
 ## Events
 
-`WorkOpened`, `ChallengeIssued`, `MilestoneRecorded`, and `WorkSealed`. `work_id` is the topic.
+`WorkOpened`, `ChallengeIssued`, `MilestoneRecorded`, and `WorkSealed`. `work_id` is the topic. `WorkSealed` also carries `challenge_id` and `challenge_code` from the closing challenge.
