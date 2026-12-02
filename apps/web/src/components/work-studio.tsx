@@ -290,7 +290,7 @@ export function WorkStudio({
                 <p className="lead">
                   {step < 2
                     ? "Emite el desafío, colócalo en tu lienzo y registra una captura donde se vea el código."
-                    : "La exportación final cierra el proceso. El desafío de cierre es opcional y de un solo uso."}
+                    : "La exportación final cierra el proceso. Emite el desafío de cierre: el sello lo exige."}
                 </p>
 
                 {step < 2 && work.milestones.length > step && (
@@ -299,12 +299,12 @@ export function WorkStudio({
 
                 <div className="hk-block">
                   <h3>
-                    1 · {step === 2 ? "Desafío de cierre" : "Desafío emitido en Stellar"}
+                    1 · {step === 2 ? "Desafío de cierre" : mode === "testnet" ? "Desafío emitido en Stellar" : "Desafío local"}
                     {shown && !expired && <span className="hk-pill hk-pill-verified"><IconCheck /> Vigente</span>}
                   </h3>
                   {!shown && (
                     <button className="btn btn-ink" type="button" disabled={busy} onClick={emit}>
-                      {step === 2 ? "Emitir desafío de cierre" : "Emitir desafío en Stellar"}
+                      {step === 2 ? "Emitir desafío de cierre" : mode === "testnet" ? "Emitir desafío en Stellar" : "Emitir desafío local"}
                     </button>
                   )}
                   {shown && (
@@ -363,7 +363,7 @@ export function WorkStudio({
                       onFile={(file) => hashInto(file, "evidence")}
                     />
                     <div className="hk-block">
-                      <h3>3 · Registrar el hito en Stellar</h3>
+                      <h3>3 · {mode === "testnet" ? "Registrar el hito en Stellar" : "Registrar el hito en local"}</h3>
                       <button
                         className="btn btn-ink"
                         type="button"
@@ -417,7 +417,7 @@ export function WorkStudio({
                   </div>
                   <div>
                     <span>Red</span>
-                    <strong className="mono">stellar-testnet</strong>
+                    <strong className="mono">{mode === "testnet" ? "stellar-testnet" : "demo local"}</strong>
                   </div>
                 </div>
                 <div style={{ height: 12 }} />

@@ -184,7 +184,11 @@ export function StudioBoard({
                     </p>
                     {work.status === "Sealed" ? (
                       <div className="hk-card-row">
-                        <span className="hk-pill hk-pill-verified">Verified on Stellar</span>
+                        {work.seal?.txHash && /^[0-9a-fA-F]{64}$/.test(work.seal.txHash) ? (
+                          <span className="hk-pill hk-pill-verified">Verified on Stellar</span>
+                        ) : (
+                          <span className="hk-pill hk-pill-muted">{DEMO_ANCHOR_LABEL}</span>
+                        )}
                         <span className="mono" style={{ color: "var(--color-text-secondary)", fontSize: 13 }}>
                           {work.milestones.length} {hitoWord(work.milestones.length)} · {Math.max(days, 1)} {dayWord(Math.max(days, 1))}
                         </span>
