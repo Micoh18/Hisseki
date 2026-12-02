@@ -8,7 +8,9 @@ node_modules/
 .next/
 out/
 dist/
+target/
 *.tsbuildinfo
+*.local
 
 # Persistencia local del adaptador de protocolo
 apps/web/.data/
