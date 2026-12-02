@@ -131,6 +131,7 @@ const MESSAGES: Partial<Record<HissekiProtocolError["code"], string>> = {
   ChallengeNotFound: "Ese código no corresponde a esta obra. Pide otro.",
   ChallengeExpired: "Venció. Pide otro, es inmediato.",
   NoMilestones: "Antes de sellar registra al menos el hito de inicio.",
+  MilestoneTooSoon: "Falta esperar el intervalo mínimo entre hitos.",
   InvalidInput: "El protocolo rechazó este paso. Revisa el archivo y el código.",
 };
 

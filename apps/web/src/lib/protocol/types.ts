@@ -108,7 +108,7 @@ export type WorkRecord = {
     txHash?: string;
     sealedAt: string;
     closingChallenge?: string;
-    /** Campos del SealRecord nuevo. El SDK de main todavía no los trae. */
+    /** Campos del `SealRecord` de `@hisseki/sdk`. */
     challengeId?: string;
     challengeCode?: string;
     challengeSalt?: string;

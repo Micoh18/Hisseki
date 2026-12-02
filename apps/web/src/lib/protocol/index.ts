@@ -8,8 +8,8 @@ import { InMemoryProtocolAdapter } from "./memory";
  *   `OpenZeppelinRelayerAdapter` si hay `CHANNELS_API_KEY`.
  * - Con `NEXT_PUBLIC_HISSEKI_CONTRACT_ID` vacío, `InMemoryMockTransport`.
  *   En ese modo no hay txHash ni ledger que se puedan abrir en stellar.expert.
- * - `sealWork` exige el challengeId de cierre. El adaptador en
- *   `sdk-forward.ts` llama la firma del PR #3 cuando el SDK ya la trae.
+ * - `sealWork(workId, challengeId, finalExportHash, timelapseHash?, options?)`
+ *   consume el desafío de cierre. `issueChallenge` no inventa un código si el envío falla.
  *
  * El id on-chain es `canonicalWorkId(dirección G…, slug)`.
  * `/w/tucara/obra-demo-01`, `/w/@tucara/obra-demo-01` y `/w/work_demo_01`

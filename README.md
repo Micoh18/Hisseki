@@ -61,7 +61,7 @@ La elección está en `apps/web/src/lib/protocol/runtime.ts`.
 2. **`openWork(artist, { workId: slug })`.** `artist` es la dirección `G…`. El slug es local. El contrato guarda `G…/slug`.
 3. **`issueChallenge(workId, { caller })`.** Emite `HK-XXXX`. El salt de 16 bytes viaja con el desafío para que cualquiera pueda recomputar el código. `caller` es quien crea la obra, o el admin del protocolo.
 4. **`recordMilestone(workId, challengeId, hashes, label, { artist })`.** Ancla el SHA-256 de la captura. El hito copia el salt. El código es de un solo uso.
-5. **`sealWork(workId, challengeId, exportHash, timelapseHash, { artist })`.** El segundo argumento es el desafío de cierre. Hace falta al menos un hito previo. El `SealRecord` guarda `challengeId`, `challengeCode`, `challengeSalt`, `challengeIssuedLedger` y `challengeIssuedAt`. El paquete que está en `main` todavía no recibe `challengeId`; `apps/web/src/lib/protocol/sdk-forward.ts` llama la firma nueva cuando el SDK ya la trae, y la actual mientras tanto, sin tocar `packages/hisseki-sdk`.
+5. **`sealWork(workId, challengeId, exportHash, timelapseHash, { artist })`.** El segundo argumento es el desafío de cierre. Hace falta al menos un hito previo. El `SealRecord` guarda `challengeId`, `challengeCode`, `challengeSalt`, `challengeIssuedLedger` y `challengeIssuedAt`.
 6. **`verify(workId)`.** Lectura pública, sin wallet. Devuelve la línea de tiempo.
 
 El relayer (OpenZeppelin Channels en Testnet) paga el fee. Quien verifica no firma nada.

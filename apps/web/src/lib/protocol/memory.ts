@@ -18,7 +18,6 @@ import {
   runtimeNeedsSeed,
   type HissekiRuntime,
 } from "./runtime";
-import { readForwardSeal, sealWorkForward } from "./sdk-forward";
 import { isSha256Hex } from "./sha256";
 import { elapsedLabel, spanDaysInclusive } from "./stellar";
 import {
@@ -569,18 +568,13 @@ export class InMemoryProtocolAdapter implements HissekiProtocol {
       }
       let sealed;
       try {
-        sealed = await sealWorkForward(runtime.client, {
-          workId: work.chainId,
-          challengeId: options.challengeId,
-          finalExportHash: exportHash,
-          timelapseHash,
-          options: { artist: artist.auth.smartAccount },
+        sealed = await runtime.client.sealWork(work.chainId, options.challengeId, exportHash, timelapseHash, {
+          artist: artist.auth.smartAccount,
         });
       } catch (error) {
         throw mapSdkError(error);
       }
       refuseUnconfirmed(runtime, sealed.confirmed, "El sello no se confirmó en Testnet. No guardamos un resultado simulado.");
-      const forward = readForwardSeal(sealed.seal);
       const live = onChainReceipt(runtime, sealed.confirmed, sealed.txHash);
       const sealedAt = new Date(sealed.seal.sealedAt * 1000).toISOString();
       issued.used = true;
@@ -593,14 +587,12 @@ export class InMemoryProtocolAdapter implements HissekiProtocol {
         sealedAt,
         ledger: live ? sealed.seal.sealedLedger : undefined,
         txHash: live ? sealed.txHash : undefined,
-        closingChallenge: issued.code,
-        challengeId: forward.challengeId || issued.challengeId,
-        challengeCode: forward.challengeCode || issued.code,
-        challengeSalt: forward.challengeSalt || issued.salt,
-        challengeIssuedLedger: live ? (forward.challengeIssuedLedger ?? issued.ledger) : undefined,
-        challengeIssuedAt: forward.challengeIssuedAt
-          ? new Date(forward.challengeIssuedAt * 1000).toISOString()
-          : issued.issuedAt,
+        closingChallenge: sealed.seal.challengeCode,
+        challengeId: sealed.seal.challengeId,
+        challengeCode: sealed.seal.challengeCode,
+        challengeSalt: sealed.seal.challengeSalt,
+        challengeIssuedLedger: live ? sealed.seal.challengeIssuedLedger : undefined,
+        challengeIssuedAt: new Date(sealed.seal.challengeIssuedAt * 1000).toISOString(),
       };
       if (!work.timelapse) {
         const duration = 400;
@@ -661,15 +653,13 @@ export class InMemoryProtocolAdapter implements HissekiProtocol {
       local.salt = milestone.salt;
     }
     if (chain.seal && work.seal) {
-      const forward = readForwardSeal(chain.seal);
       work.seal.ledger = chain.seal.sealedLedger;
-      if (forward.challengeId) work.seal.challengeId = forward.challengeId;
-      if (forward.challengeCode) work.seal.challengeCode = forward.challengeCode;
-      if (forward.challengeSalt) work.seal.challengeSalt = forward.challengeSalt;
-      if (typeof forward.challengeIssuedLedger === "number") work.seal.challengeIssuedLedger = forward.challengeIssuedLedger;
-      if (typeof forward.challengeIssuedAt === "number") {
-        work.seal.challengeIssuedAt = new Date(forward.challengeIssuedAt * 1000).toISOString();
-      }
+      work.seal.closingChallenge = chain.seal.challengeCode;
+      work.seal.challengeId = chain.seal.challengeId;
+      work.seal.challengeCode = chain.seal.challengeCode;
+      work.seal.challengeSalt = chain.seal.challengeSalt;
+      work.seal.challengeIssuedLedger = chain.seal.challengeIssuedLedger;
+      work.seal.challengeIssuedAt = new Date(chain.seal.challengeIssuedAt * 1000).toISOString();
     }
     work.status = chain.status === "sealed" ? "Sealed" : "InProcess";
   }
@@ -849,7 +839,6 @@ function timelineFromChain(chain: VerificationTimeline): Timeline {
     };
   });
   const ledgers = new Set(milestones.map((milestone) => milestone.ledger));
-  const forwardSeal = chain.seal ? readForwardSeal(chain.seal) : undefined;
   return {
     protocol: "hisseki/v0",
     workId: chain.workId,
@@ -875,15 +864,12 @@ function timelineFromChain(chain: VerificationTimeline): Timeline {
           sealRef: `seal_${chain.workId.replaceAll("/", "_")}`,
           sealedAt: new Date(chain.seal.sealedAt * 1000).toISOString(),
           ledger: chain.seal.sealedLedger,
-          closingChallenge: forwardSeal?.challengeCode,
-          challengeId: forwardSeal?.challengeId,
-          challengeCode: forwardSeal?.challengeCode,
-          challengeSalt: forwardSeal?.challengeSalt,
-          challengeIssuedLedger: forwardSeal?.challengeIssuedLedger,
-          challengeIssuedAt:
-            typeof forwardSeal?.challengeIssuedAt === "number"
-              ? new Date(forwardSeal.challengeIssuedAt * 1000).toISOString()
-              : undefined,
+          closingChallenge: chain.seal.challengeCode,
+          challengeId: chain.seal.challengeId,
+          challengeCode: chain.seal.challengeCode,
+          challengeSalt: chain.seal.challengeSalt,
+          challengeIssuedLedger: chain.seal.challengeIssuedLedger,
+          challengeIssuedAt: new Date(chain.seal.challengeIssuedAt * 1000).toISOString(),
         }
       : undefined,
     moderation: { status: "clear" },
