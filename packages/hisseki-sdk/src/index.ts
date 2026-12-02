@@ -5,6 +5,7 @@ import type {
   IssueChallengeResult,
   OpenWorkOptions,
   OpenWorkResult,
+  ProtocolConfig,
   RecordMilestoneOptions,
   RecordMilestoneResult,
   SealWorkOptions,
@@ -29,6 +30,8 @@ export {
   MIN_CHALLENGE_TTL_SECS,
   MIN_EVIDENCE_HASHES,
   MIN_MILESTONES_TO_SEAL,
+  MAX_MIN_MILESTONE_INTERVAL_SECS,
+  DEFAULT_MIN_MILESTONE_INTERVAL_SECS,
   MAX_CANONICAL_WORK_ID_BYTES,
   MAX_SLUG_BYTES,
   assertCanonicalWorkId,
@@ -50,6 +53,7 @@ export type { ChallengePreimage } from './crypto.js';
 
 export {
   decodeChallenge,
+  decodeConfig,
   decodeMilestone,
   decodeOptionalSeal,
   decodeSeal,
@@ -70,7 +74,7 @@ export {
 } from './relayer.js';
 export type { DirectSubmissionOptions, FeeBumpOptions } from './relayer.js';
 
-export { SorobanTransport, networkDefaults, sealFollowUpError, workRecordAfterSeal } from './chain.js';
+export { SorobanTransport, networkDefaults, relayerSubmissionError, sealFollowUpError, workRecordAfterSeal } from './chain.js';
 export type { HissekiRpc, SorobanTransportOptions } from './chain.js';
 
 export { assembleTimeline, formatDuration, milestoneIntervals, verificationSummary } from './timeline.js';
@@ -88,6 +92,7 @@ export type {
   OpenWorkOptions,
   OpenWorkResult,
   PreparedSorobanCall,
+  ProtocolConfig,
   ProtocolTransport,
   RecordMilestoneOptions,
   RecordMilestoneResult,
@@ -142,11 +147,17 @@ export function recordMilestone(
 
 export function sealWork(
   workId: string,
+  challengeId: number | string,
   finalExportHash: string,
   timelapseHash?: string,
   options?: SealWorkOptions,
 ): Promise<SealWorkResult> {
-  return getHissekiClient().sealWork(workId, finalExportHash, timelapseHash, options);
+  return getHissekiClient().sealWork(workId, challengeId, finalExportHash, timelapseHash, options);
+}
+
+/** Walletless read of admin, challenge TTL, and the milestone interval. */
+export function getConfig(): Promise<ProtocolConfig> {
+  return getHissekiClient().getConfig();
 }
 
 /** Walletless public verification. Uses whichever client `configureHisseki` installed. */

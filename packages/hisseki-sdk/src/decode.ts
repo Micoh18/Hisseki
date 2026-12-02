@@ -1,6 +1,13 @@
 import { bytesToHex } from './crypto.js';
 import { HissekiProtocolError } from './errors.js';
-import type { ChallengeRecord, MilestoneRecord, SealRecord, WorkRecord, WorkStatus } from './types.js';
+import type {
+  ChallengeRecord,
+  MilestoneRecord,
+  ProtocolConfig,
+  SealRecord,
+  WorkRecord,
+  WorkStatus,
+} from './types.js';
 
 function asRecord(value: unknown, label: string): Record<string, unknown> {
   if (value instanceof Map) {
@@ -177,6 +184,33 @@ export function decodeSeal(value: unknown): SealRecord {
     sealedAt: asInt(field(record, 'sealed_at'), 'sealed_at'),
     spanSeconds: asInt(field(record, 'span_seconds'), 'span_seconds'),
     milestoneCount: asInt(field(record, 'milestone_count'), 'milestone_count'),
+    challengeId: asId(field(record, 'challenge_id'), 'challenge_id'),
+    challengeCode: asString(field(record, 'challenge_code'), 'challenge_code'),
+    challengeSalt: asHex16(field(record, 'challenge_salt'), 'challenge_salt'),
+    challengeIssuedLedger: asInt(field(record, 'challenge_issued_ledger'), 'challenge_issued_ledger'),
+    challengeIssuedAt: asInt(field(record, 'challenge_issued_at'), 'challenge_issued_at'),
+  };
+}
+
+export function decodeConfig(value: unknown): ProtocolConfig {
+  if (Array.isArray(value)) {
+    if (value.length !== 3) {
+      throw new HissekiProtocolError('InvalidInput', 'config must contain admin, ttl, and interval');
+    }
+    return {
+      admin: asString(value[0], 'admin'),
+      challengeTtlSecs: asInt(value[1], 'challenge_ttl_secs'),
+      minMilestoneIntervalSecs: asInt(value[2], 'min_milestone_interval_secs'),
+    };
+  }
+  const record = asRecord(value, 'config');
+  return {
+    admin: asString(field(record, 'admin'), 'admin'),
+    challengeTtlSecs: asInt(field(record, 'challenge_ttl_secs'), 'challenge_ttl_secs'),
+    minMilestoneIntervalSecs: asInt(
+      field(record, 'min_milestone_interval_secs'),
+      'min_milestone_interval_secs',
+    ),
   };
 }
 

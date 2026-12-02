@@ -21,6 +21,9 @@ export const MIN_EVIDENCE_HASHES = 1;
 export const MAX_EVIDENCE_HASHES = 8;
 export const MAX_MILESTONES = 64;
 export const MIN_MILESTONES_TO_SEAL = 1;
+/** Upper bound for the on-chain gap between milestones. 7 days. `0` disables it. */
+export const MAX_MIN_MILESTONE_INTERVAL_SECS = 604_800;
+export const DEFAULT_MIN_MILESTONE_INTERVAL_SECS = 0;
 
 const CHALLENGE_CODE = /^HK-[23456789ABCDEFGHJKLMNPQRSTUVWXYZ]{4}$/;
 

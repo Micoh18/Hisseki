@@ -14,6 +14,7 @@ import {
 } from '@stellar/stellar-sdk';
 import {
   decodeChallenge,
+  decodeConfig,
   decodeMilestone,
   decodeSeal,
   decodeVerificationBundle,
@@ -26,9 +27,11 @@ import type {
   IssueChallengeResult,
   OpenWorkResult,
   PreparedSorobanCall,
+  ProtocolConfig,
   ProtocolTransport,
   RecordMilestoneResult,
   RelayerAdapter,
+  RelayerSubmitResult,
   SealRecord,
   SealWorkResult,
   VerificationTimeline,
@@ -148,6 +151,27 @@ function simulationError(sim: rpc.Api.SimulateTransactionResponse): HissekiProto
   return hissekiErrorFromMessage(message) ?? new HissekiProtocolError('InvalidInput', message);
 }
 
+/**
+ * Turn a failed relayer submission into the error callers should see.
+ * Prefer the relayer's own error object or message. Never invent a result.
+ */
+export function relayerSubmissionError(result: RelayerSubmitResult): Error {
+  const raw = result.raw;
+  if (raw instanceof Error) return raw;
+  if (typeof raw === 'string' && raw.trim()) return new Error(raw);
+  if (raw && typeof raw === 'object') {
+    const record = raw as { message?: unknown; error?: unknown };
+    if (record.message instanceof Error) return record.message;
+    if (typeof record.message === 'string' && record.message) return new Error(record.message);
+    if (record.error instanceof Error) return record.error;
+    if (typeof record.error === 'string' && record.error) return new Error(record.error);
+  }
+  return new HissekiProtocolError(
+    'InvalidInput',
+    `Relayer submission failed (${result.hash}, status ${result.status})`,
+  );
+}
+
 export interface SorobanTransportOptions {
   contractId: string;
   network: HissekiNetwork;
@@ -246,6 +270,7 @@ export class SorobanTransport implements ProtocolTransport {
       [scString(input.workId), scAddress(input.caller)],
       input.signerSecret ?? this.signerSecret,
       false,
+      { requireConfirmedResult: true },
     );
     return {
       challenge: decodeChallenge(native.value),
@@ -285,13 +310,19 @@ export class SorobanTransport implements ProtocolTransport {
 
   async sealWork(input: {
     workId: string;
+    challengeId: string;
     finalExportHash: string;
     timelapseHash?: string;
     signerSecret?: string;
   }): Promise<SealWorkResult> {
     const native = await this.invoke(
       'seal_work',
-      [scString(input.workId), scBytes32(input.finalExportHash), scOptionalBytes32(input.timelapseHash)],
+      [
+        scString(input.workId),
+        scU64(BigInt(input.challengeId)),
+        scBytes32(input.finalExportHash),
+        scOptionalBytes32(input.timelapseHash),
+      ],
       input.signerSecret ?? this.signerSecret,
       false,
     );
@@ -305,6 +336,11 @@ export class SorobanTransport implements ProtocolTransport {
       network: this.network,
       contractId: this.contractId,
     };
+  }
+
+  async getConfig(): Promise<ProtocolConfig> {
+    const native = await this.invoke('get_config', [], undefined, true);
+    return decodeConfig(native.value);
   }
 
   async verify(workId: string): Promise<VerificationTimeline> {
@@ -327,6 +363,7 @@ export class SorobanTransport implements ProtocolTransport {
     args: xdr.ScVal[],
     signerSecret: string | undefined,
     readOnly: boolean,
+    options?: { requireConfirmedResult?: boolean },
   ): Promise<{ value: unknown; txHash?: string; confirmed: boolean }> {
     const server = this.server();
     const sourceKey = this.sourceAccount ?? Keypair.random().publicKey();
@@ -400,8 +437,18 @@ export class SorobanTransport implements ProtocolTransport {
         'A RelayerAdapter is required to submit a state-changing call. verify() does not need one.',
       );
     }
+    // Let submission failures propagate. Do not catch them and substitute `simulated`.
     const submitted = await this.relayer.submitSorobanCall(prepared);
+    if (submitted.status === 'error') {
+      throw relayerSubmissionError(submitted);
+    }
     const confirmedValue = await this.confirmReturnValue(server, submitted.hash);
+    if (options?.requireConfirmedResult && confirmedValue === undefined) {
+      throw new HissekiProtocolError(
+        'InvalidInput',
+        `Transaction ${submitted.hash} did not yield a confirmed ${method} result; refusing a simulated value`,
+      );
+    }
     return {
       value: confirmedValue ?? simulated,
       txHash: submitted.hash,
