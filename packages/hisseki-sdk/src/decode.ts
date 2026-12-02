@@ -60,21 +60,30 @@ function asId(value: unknown, name: string): string {
   throw new HissekiProtocolError('InvalidInput', `${name} is not a u64`);
 }
 
-function asHex32(value: unknown, name: string): string {
+function asHexN(value: unknown, name: string, size: number): string {
+  const expect = size * 2;
   if (value instanceof Uint8Array) {
-    if (value.length !== 32) {
-      throw new HissekiProtocolError('InvalidInput', `${name} must be 32 bytes`);
+    if (value.length !== size) {
+      throw new HissekiProtocolError('InvalidInput', `${name} must be ${size} bytes`);
     }
     return bytesToHex(value);
   }
   if (typeof value === 'string') {
     const hex = value.startsWith('0x') ? value.slice(2) : value;
-    if (!/^[0-9a-fA-F]{64}$/.test(hex)) {
-      throw new HissekiProtocolError('InvalidInput', `${name} must be 32 bytes`);
+    if (hex.length !== expect || !/^[0-9a-fA-F]+$/.test(hex)) {
+      throw new HissekiProtocolError('InvalidInput', `${name} must be ${size} bytes`);
     }
     return hex.toLowerCase();
   }
-  throw new HissekiProtocolError('InvalidInput', `${name} must be 32 bytes`);
+  throw new HissekiProtocolError('InvalidInput', `${name} must be ${size} bytes`);
+}
+
+function asHex32(value: unknown, name: string): string {
+  return asHexN(value, name, 32);
+}
+
+function asHex16(value: unknown, name: string): string {
+  return asHexN(value, name, 16);
 }
 
 function asOptionalHex32(value: unknown, name: string): string | undefined {
@@ -105,6 +114,10 @@ export function decodeWork(value: unknown): WorkRecord {
     openedLedger: asInt(field(record, 'opened_ledger'), 'opened_ledger'),
     openedAt: asInt(field(record, 'opened_at'), 'opened_at'),
     milestoneCount: asInt(field(record, 'milestone_count'), 'milestone_count'),
+    activeChallengeId:
+      field(record, 'active_challenge_id') == null
+        ? undefined
+        : asId(field(record, 'active_challenge_id'), 'active_challenge_id'),
     finalExportHash: asOptionalHex32(field(record, 'final_export_hash'), 'final_export_hash'),
     timelapseHash: asOptionalHex32(field(record, 'timelapse_hash'), 'timelapse_hash'),
     sealedLedger:
@@ -126,6 +139,7 @@ export function decodeChallenge(value: unknown): ChallengeRecord {
     challengeId: asId(field(record, 'challenge_id'), 'challenge_id'),
     workId: asString(field(record, 'work_id'), 'work_id'),
     code: asString(field(record, 'code'), 'code'),
+    salt: asHex16(field(record, 'salt'), 'salt'),
     issuedLedger: asInt(field(record, 'issued_ledger'), 'issued_ledger'),
     issuedAt: asInt(field(record, 'issued_at'), 'issued_at'),
     expiresAt: asInt(field(record, 'expires_at'), 'expires_at'),
@@ -143,6 +157,7 @@ export function decodeMilestone(value: unknown): MilestoneRecord {
     workId: asString(field(record, 'work_id'), 'work_id'),
     challengeId: asId(field(record, 'challenge_id'), 'challenge_id'),
     challengeCode: asString(field(record, 'challenge_code'), 'challenge_code'),
+    salt: asHex16(field(record, 'salt'), 'salt'),
     challengeIssuedLedger: asInt(field(record, 'challenge_issued_ledger'), 'challenge_issued_ledger'),
     challengeIssuedAt: asInt(field(record, 'challenge_issued_at'), 'challenge_issued_at'),
     ledger: asInt(field(record, 'ledger'), 'ledger'),

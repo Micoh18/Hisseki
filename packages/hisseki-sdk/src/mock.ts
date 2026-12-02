@@ -4,11 +4,14 @@ import {
   MAX_EVIDENCE_HASHES,
   MAX_LABEL_BYTES,
   MAX_MILESTONES,
-  MAX_WORK_ID_BYTES,
   MIN_CHALLENGE_TTL_SECS,
   MIN_EVIDENCE_HASHES,
   MIN_MILESTONES_TO_SEAL,
+  assertCanonicalWorkId,
+  bytesToHex,
+  canonicalWorkId,
   deriveChallengeCode,
+  isSorobanSymbol,
   isValidChallengeCode,
   sha256Hex,
   utf8ByteLength,
@@ -51,6 +54,7 @@ interface StoredWork {
   challenges: Map<string, ActiveChallenge>;
   seal?: SealRecord;
   transactions: ExplorerLink[];
+  activeChallengeId?: string;
 }
 
 export interface InMemoryMockOptions {
@@ -119,24 +123,27 @@ export class InMemoryMockTransport implements ProtocolTransport {
     workId: string;
     medium: string;
   }): Promise<OpenWorkResult> {
-    this.assertWorkId(input.workId);
     if (!input.artist) {
       throw new HissekiProtocolError('InvalidInput', 'artist is required');
     }
-    if (this.works.has(input.workId)) {
-      throw new HissekiProtocolError('WorkAlreadyExists', `Work ${input.workId} already exists`);
+    if (!isSorobanSymbol(input.medium)) {
+      throw new HissekiProtocolError('InvalidInput', 'medium must be a non-empty Soroban symbol');
+    }
+    const workId = canonicalWorkId(input.artist, input.workId);
+    if (this.works.has(workId)) {
+      throw new HissekiProtocolError('WorkAlreadyExists', `Work ${workId} already exists`);
     }
     const work: WorkRecord = {
       artist: input.artist,
-      workId: input.workId,
+      workId,
       medium: input.medium,
       status: 'in_process',
       openedLedger: this.ledgerSequence,
       openedAt: this.ledgerTimestamp,
       milestoneCount: 0,
     };
-    const txHash = await this.txHash('open', input.workId);
-    this.works.set(input.workId, {
+    const txHash = await this.txHash('open', workId);
+    this.works.set(workId, {
       work,
       milestones: [],
       challenges: new Map(),
@@ -153,21 +160,30 @@ export class InMemoryMockTransport implements ProtocolTransport {
 
   async issueChallenge(input: { workId: string; caller?: string }): Promise<IssueChallengeResult> {
     const stored = this.requireWork(input.workId);
-    this.requireInProcess(stored.work);
-    const caller = input.caller ?? stored.work.artist;
-    if (caller !== stored.work.artist && caller !== this.admin) {
+    if (!input.caller) {
+      throw new HissekiProtocolError('InvalidInput', 'caller is required to issue a challenge');
+    }
+    if (input.caller !== stored.work.artist && input.caller !== this.admin) {
       throw new HissekiProtocolError('Unauthorized', 'Only the artist or the protocol admin can issue a challenge');
     }
+    this.requireInProcess(stored.work);
     if (stored.work.milestoneCount >= MAX_MILESTONES) {
       throw new HissekiProtocolError('InvalidInput', `A work can hold at most ${MAX_MILESTONES} milestones`);
     }
+    if (stored.activeChallengeId) {
+      stored.challenges.delete(stored.activeChallengeId);
+      stored.activeChallengeId = undefined;
+    }
     const challengeId = this.nonce;
     this.nonce += 1n;
+    const saltBytes = new Uint8Array(16);
+    globalThis.crypto.getRandomValues(saltBytes);
     const code = await deriveChallengeCode({
       workId: input.workId,
       ledgerSequence: this.ledgerSequence,
       ledgerTimestamp: this.ledgerTimestamp,
       nonce: challengeId,
+      salt: saltBytes,
       contractAddress: this.contractId,
     });
     if (!isValidChallengeCode(code)) {
@@ -177,11 +193,14 @@ export class InMemoryMockTransport implements ProtocolTransport {
       challengeId: challengeId.toString(),
       workId: input.workId,
       code,
+      salt: bytesToHex(saltBytes),
       issuedLedger: this.ledgerSequence,
       issuedAt: this.ledgerTimestamp,
       expiresAt: this.ledgerTimestamp + this.challengeTtlSecs,
     };
     stored.challenges.set(record.challengeId, { record, used: false });
+    stored.activeChallengeId = record.challengeId;
+    stored.work = { ...stored.work, activeChallengeId: record.challengeId };
     const txHash = await this.txHash('challenge', `${input.workId}:${record.challengeId}`);
     stored.transactions.push({ hash: txHash, url: '', label: `issue_challenge ${record.code}` });
     return {
@@ -201,7 +220,10 @@ export class InMemoryMockTransport implements ProtocolTransport {
     artist?: string;
   }): Promise<RecordMilestoneResult> {
     const stored = this.requireWork(input.workId);
-    if (input.artist && input.artist !== stored.work.artist) {
+    if (!input.artist) {
+      throw new HissekiProtocolError('InvalidInput', 'artist is required to record a milestone');
+    }
+    if (input.artist !== stored.work.artist) {
       throw new HissekiProtocolError('Unauthorized', 'Only the artist can record a milestone');
     }
     this.requireInProcess(stored.work);
@@ -221,6 +243,9 @@ export class InMemoryMockTransport implements ProtocolTransport {
     if (stored.work.milestoneCount >= MAX_MILESTONES) {
       throw new HissekiProtocolError('InvalidInput', `A work can hold at most ${MAX_MILESTONES} milestones`);
     }
+    if (stored.activeChallengeId !== input.challengeId) {
+      throw new HissekiProtocolError('ChallengeNotFound', `Challenge ${input.challengeId} is not the active challenge`);
+    }
     const active = stored.challenges.get(input.challengeId);
     if (!active || active.used) {
       throw new HissekiProtocolError('ChallengeNotFound', `Challenge ${input.challengeId} is not active`);
@@ -234,6 +259,7 @@ export class InMemoryMockTransport implements ProtocolTransport {
       workId: input.workId,
       challengeId: input.challengeId,
       challengeCode: active.record.code,
+      salt: active.record.salt,
       challengeIssuedLedger: active.record.issuedLedger,
       challengeIssuedAt: active.record.issuedAt,
       ledger: this.ledgerSequence,
@@ -242,7 +268,12 @@ export class InMemoryMockTransport implements ProtocolTransport {
       label: input.label,
     };
     stored.milestones.push(milestone);
-    stored.work = { ...stored.work, milestoneCount: stored.milestones.length };
+    stored.activeChallengeId = undefined;
+    stored.work = {
+      ...stored.work,
+      milestoneCount: stored.milestones.length,
+      activeChallengeId: undefined,
+    };
     const txHash = await this.txHash('milestone', `${input.workId}:${milestone.index}`);
     stored.transactions.push({ hash: txHash, url: '', label: `record_milestone ${milestone.index}` });
     return {
@@ -261,7 +292,10 @@ export class InMemoryMockTransport implements ProtocolTransport {
     artist?: string;
   }): Promise<SealWorkResult> {
     const stored = this.requireWork(input.workId);
-    if (input.artist && input.artist !== stored.work.artist) {
+    if (!input.artist) {
+      throw new HissekiProtocolError('InvalidInput', 'artist is required to seal a work');
+    }
+    if (input.artist !== stored.work.artist) {
       throw new HissekiProtocolError('Unauthorized', 'Only the artist can seal a work');
     }
     this.requireInProcess(stored.work);
@@ -290,7 +324,9 @@ export class InMemoryMockTransport implements ProtocolTransport {
       sealedLedger: seal.sealedLedger,
       sealedAt: seal.sealedAt,
       spanSeconds,
+      activeChallengeId: undefined,
     };
+    stored.activeChallengeId = undefined;
     const txHash = await this.txHash('seal', input.workId);
     stored.transactions.push({ hash: txHash, url: '', label: 'seal_work' });
     return {
@@ -316,7 +352,7 @@ export class InMemoryMockTransport implements ProtocolTransport {
   }
 
   private requireWork(workId: string): StoredWork {
-    this.assertWorkId(workId);
+    assertCanonicalWorkId(workId);
     const stored = this.works.get(workId);
     if (!stored) throw new HissekiProtocolError('WorkNotFound', `Work ${workId} was not found`);
     return stored;
@@ -325,13 +361,6 @@ export class InMemoryMockTransport implements ProtocolTransport {
   private requireInProcess(work: WorkRecord): void {
     if (work.status !== 'in_process') {
       throw new HissekiProtocolError('WorkAlreadySealed', `Work ${work.workId} is sealed`);
-    }
-  }
-
-  private assertWorkId(workId: string): void {
-    const size = utf8ByteLength(workId);
-    if (size === 0 || size > MAX_WORK_ID_BYTES) {
-      throw new HissekiProtocolError('InvalidInput', `work_id must be 1..=${MAX_WORK_ID_BYTES} bytes`);
     }
   }
 

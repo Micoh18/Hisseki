@@ -29,8 +29,10 @@ import type {
   ProtocolTransport,
   RecordMilestoneResult,
   RelayerAdapter,
+  SealRecord,
   SealWorkResult,
   VerificationTimeline,
+  WorkRecord,
 } from './types.js';
 
 export interface HissekiRpc {
@@ -119,6 +121,28 @@ function scBytes32Vec(hexes: string[]): xdr.ScVal {
   }));
 }
 
+/**
+ * verify() failed after a submitted seal. The work record is not invented:
+ * `openedAt` is only known from the verified timeline.
+ */
+export function sealFollowUpError(txHash: string | undefined, cause: unknown): HissekiProtocolError {
+  const code = cause instanceof HissekiProtocolError ? cause.code : 'InvalidInput';
+  const detail = cause instanceof Error ? cause.message : String(cause);
+  const submitted = txHash ? ` Transaction ${txHash} was submitted.` : '';
+  return new HissekiProtocolError(
+    code,
+    `verify() failed after seal_work, so no work record was synthesized.${submitted} ${detail}`,
+  );
+}
+
+/** Use the verified work as-is. Timestamps come from the chain, not the seal. */
+export function workRecordAfterSeal(seal: SealRecord, work: WorkRecord): WorkRecord {
+  if (work.workId !== seal.workId) {
+    throw new HissekiProtocolError('InvalidInput', 'verify() after seal_work returned a different work id');
+  }
+  return work;
+}
+
 function simulationError(sim: rpc.Api.SimulateTransactionResponse): HissekiProtocolError {
   const message = rpc.Api.isSimulationError(sim) ? sim.error : 'Simulation failed';
   return hissekiErrorFromMessage(message) ?? new HissekiProtocolError('InvalidInput', message);
@@ -168,6 +192,16 @@ export class SorobanTransport implements ProtocolTransport {
     this.confirmationAttempts = options.confirmationAttempts ?? 8;
     this.confirmationDelayMs = options.confirmationDelayMs ?? 1000;
     this.contract = new Contract(options.contractId);
+  }
+
+  private async workAfterSeal(workId: string, seal: SealRecord, txHash?: string): Promise<WorkRecord> {
+    let timeline: VerificationTimeline;
+    try {
+      timeline = await this.verify(workId);
+    } catch (error) {
+      throw sealFollowUpError(txHash, error);
+    }
+    return workRecordAfterSeal(seal, timeline.work);
   }
 
   private server(): HissekiRpc {
@@ -262,23 +296,10 @@ export class SorobanTransport implements ProtocolTransport {
       false,
     );
     const seal = decodeSeal(native.value);
-    const timeline = await this.verify(input.workId).catch(() => undefined);
+    const work = await this.workAfterSeal(input.workId, seal, native.txHash);
     return {
       seal,
-      work: timeline?.work ?? {
-        artist: '',
-        workId: input.workId,
-        medium: '',
-        status: 'sealed',
-        openedLedger: seal.sealedLedger,
-        openedAt: seal.sealedAt,
-        milestoneCount: seal.milestoneCount,
-        finalExportHash: seal.finalExportHash,
-        timelapseHash: seal.timelapseHash,
-        sealedLedger: seal.sealedLedger,
-        sealedAt: seal.sealedAt,
-        spanSeconds: seal.spanSeconds,
-      },
+      work,
       txHash: native.txHash,
       confirmed: native.confirmed,
       network: this.network,

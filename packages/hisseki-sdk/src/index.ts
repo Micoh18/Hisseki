@@ -29,10 +29,16 @@ export {
   MIN_CHALLENGE_TTL_SECS,
   MIN_EVIDENCE_HASHES,
   MIN_MILESTONES_TO_SEAL,
+  MAX_CANONICAL_WORK_ID_BYTES,
+  MAX_SLUG_BYTES,
+  assertCanonicalWorkId,
+  assertSlug,
   bytesToHex,
+  canonicalWorkId,
   challengeCodeFromHash,
   challengePreimage,
   deriveChallengeCode,
+  isCanonicalWorkId,
   formatWorkExplorerUrl,
   hexToBytes,
   isSorobanSymbol,
@@ -64,7 +70,7 @@ export {
 } from './relayer.js';
 export type { DirectSubmissionOptions, FeeBumpOptions } from './relayer.js';
 
-export { SorobanTransport, networkDefaults } from './chain.js';
+export { SorobanTransport, networkDefaults, sealFollowUpError, workRecordAfterSeal } from './chain.js';
 export type { HissekiRpc, SorobanTransportOptions } from './chain.js';
 
 export { assembleTimeline, formatDuration, milestoneIntervals, verificationSummary } from './timeline.js';

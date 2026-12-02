@@ -12,6 +12,8 @@ export interface WorkRecord {
   openedLedger: number;
   openedAt: number;
   milestoneCount: number;
+  /** Live challenge id, when one is outstanding. */
+  activeChallengeId?: string;
   finalExportHash?: string;
   timelapseHash?: string;
   sealedLedger?: number;
@@ -25,6 +27,8 @@ export interface ChallengeRecord {
   workId: string;
   /** `HK-XXXX` from the unambiguous 32-character alphabet. */
   code: string;
+  /** 16-byte salt, lowercase hex. Mixed into the challenge preimage. */
+  salt: string;
   issuedLedger: number;
   issuedAt: number;
   expiresAt: number;
@@ -35,6 +39,8 @@ export interface MilestoneRecord {
   workId: string;
   challengeId: string;
   challengeCode: string;
+  /** Same 16-byte salt as the challenge, lowercase hex. */
+  salt: string;
   challengeIssuedLedger: number;
   challengeIssuedAt: number;
   ledger: number;
@@ -120,7 +126,10 @@ export interface SealWorkResult extends CallReceipt {
 }
 
 export interface OpenWorkOptions {
-  /** 1..=64 UTF-8 bytes. Generated when omitted. */
+  /**
+   * Local slug, 1..=64 UTF-8 bytes, no `/`. Generated when omitted.
+   * The stored id is `artist/slug` and is what every later call takes.
+   */
   workId?: string;
   /** Soroban symbol, default `digital`. */
   medium?: string;
@@ -129,8 +138,8 @@ export interface OpenWorkOptions {
 
 export interface IssueChallengeOptions {
   /**
-   * Artist or protocol admin. Defaults to the work's artist.
-   * On-chain this address must authorize the call.
+   * Artist or protocol admin. Required. On-chain this address authorizes the call.
+   * The mock rejects a missing or mismatched caller.
    */
   caller?: string;
   signerSecret?: string;
@@ -138,8 +147,8 @@ export interface IssueChallengeOptions {
 
 export interface RecordMilestoneOptions {
   /**
-   * When set, must be the work's artist. The contract enforces that with
-   * `require_auth` on the stored artist; the mock enforces the same check.
+   * Must be the work's artist. The contract enforces that with `require_auth`.
+   * The mock rejects a missing or different artist.
    */
   artist?: string;
   signerSecret?: string;

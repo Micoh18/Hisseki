@@ -1,7 +1,8 @@
+import { HissekiProtocolError } from './errors.js';
 import type { HissekiNetwork } from './types.js';
 
 /** Domain string mixed into every challenge preimage. Keep in sync with the contract. */
-export const CHALLENGE_DOMAIN = 'HISSEKI/CHALLENGE/v1';
+export const CHALLENGE_DOMAIN = 'HISSEKI/CHALLENGE/v2';
 
 /** 32 characters. Excludes 0, O, 1, and I so the code stays legible when handwritten. */
 export const CHALLENGE_ALPHABET = '23456789ABCDEFGHJKLMNPQRSTUVWXYZ';
@@ -9,7 +10,12 @@ export const CHALLENGE_ALPHABET = '23456789ABCDEFGHJKLMNPQRSTUVWXYZ';
 export const DEFAULT_CHALLENGE_TTL_SECS = 1800;
 export const MIN_CHALLENGE_TTL_SECS = 60;
 export const MAX_CHALLENGE_TTL_SECS = 7200;
-export const MAX_WORK_ID_BYTES = 64;
+/** Local slug passed to `openWork`. The stored id is `artist/slug`. */
+export const MAX_SLUG_BYTES = 64;
+/** strkey (56) + `/` + slug (64) = 121. */
+export const MAX_CANONICAL_WORK_ID_BYTES = 128;
+/** Slug cap. Same value as `MAX_SLUG_BYTES`. */
+export const MAX_WORK_ID_BYTES = MAX_SLUG_BYTES;
 export const MAX_LABEL_BYTES = 64;
 export const MIN_EVIDENCE_HASHES = 1;
 export const MAX_EVIDENCE_HASHES = 8;
@@ -101,11 +107,16 @@ export interface ChallengePreimage {
   ledgerSequence: number;
   ledgerTimestamp: number;
   nonce: bigint;
+  /** 16-byte salt published on the challenge. */
+  salt: Uint8Array;
   contractAddress: string;
 }
 
 /** Byte-for-byte preimage hashed by the Soroban contract. */
 export function challengePreimage(parts: ChallengePreimage): Uint8Array {
+  if (parts.salt.length !== 16) {
+    throw new HissekiProtocolError('InvalidInput', 'challenge salt must be 16 bytes');
+  }
   const text = new TextEncoder();
   return concat([
     lengthPrefixed(text.encode(CHALLENGE_DOMAIN)),
@@ -113,8 +124,49 @@ export function challengePreimage(parts: ChallengePreimage): Uint8Array {
     u32be(parts.ledgerSequence >>> 0),
     u64be(BigInt(parts.ledgerTimestamp)),
     u64be(parts.nonce),
+    lengthPrefixed(parts.salt),
     lengthPrefixed(text.encode(parts.contractAddress)),
   ]);
+}
+
+export function assertSlug(slug: string): void {
+  if (slug.includes('/')) {
+    throw new HissekiProtocolError('InvalidInput', 'workId slug cannot contain "/"');
+  }
+  const size = utf8ByteLength(slug);
+  if (size === 0 || size > MAX_SLUG_BYTES) {
+    throw new HissekiProtocolError('InvalidInput', `workId slug must be 1..=${MAX_SLUG_BYTES} UTF-8 bytes`);
+  }
+}
+
+/** On-chain work id: `artist/slug`. `verify` takes this string. */
+export function canonicalWorkId(artist: string, slug: string): string {
+  if (!artist || artist.includes('/')) {
+    throw new HissekiProtocolError('InvalidInput', 'artist must be an address and cannot contain "/"');
+  }
+  assertSlug(slug);
+  const canonical = `${artist}/${slug}`;
+  if (utf8ByteLength(canonical) > MAX_CANONICAL_WORK_ID_BYTES) {
+    throw new HissekiProtocolError('InvalidInput', 'canonical work id exceeds 128 bytes');
+  }
+  return canonical;
+}
+
+/** True when `workId` is `artist/slug` with exactly one slash. */
+export function isCanonicalWorkId(workId: string): boolean {
+  const size = utf8ByteLength(workId);
+  if (size === 0 || size > MAX_CANONICAL_WORK_ID_BYTES) return false;
+  const slash = workId.indexOf('/');
+  return slash > 0 && slash === workId.lastIndexOf('/') && slash < workId.length - 1;
+}
+
+export function assertCanonicalWorkId(workId: string): void {
+  if (!isCanonicalWorkId(workId)) {
+    throw new HissekiProtocolError(
+      'InvalidInput',
+      'workId must be the canonical artist/slug id returned by openWork',
+    );
+  }
 }
 
 export function challengeCodeFromHash(hash: Uint8Array): string {

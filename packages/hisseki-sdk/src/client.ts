@@ -1,8 +1,9 @@
 import {
   MAX_EVIDENCE_HASHES,
   MAX_LABEL_BYTES,
-  MAX_WORK_ID_BYTES,
   MIN_EVIDENCE_HASHES,
+  assertCanonicalWorkId,
+  assertSlug,
   isSorobanSymbol,
   utf8ByteLength,
 } from './crypto.js';
@@ -28,13 +29,6 @@ function randomWorkId(): string {
   let hex = '';
   for (const byte of bytes) hex += byte.toString(16).padStart(2, '0');
   return `work-${hex}`;
-}
-
-function assertWorkId(workId: string): void {
-  const size = utf8ByteLength(workId);
-  if (size === 0 || size > MAX_WORK_ID_BYTES) {
-    throw new HissekiProtocolError('InvalidInput', `workId must be 1..=${MAX_WORK_ID_BYTES} UTF-8 bytes`);
-  }
 }
 
 function assertLabel(label: string): void {
@@ -105,7 +99,7 @@ export class HissekiClient {
   async openWork(artist: string, options: OpenWorkOptions = {}): Promise<OpenWorkResult> {
     if (!artist) throw new HissekiProtocolError('InvalidInput', 'artist is required');
     const workId = options.workId ?? randomWorkId();
-    assertWorkId(workId);
+    assertSlug(workId);
     const medium = options.medium ?? 'digital';
     if (!isSorobanSymbol(medium)) {
       throw new HissekiProtocolError('InvalidInput', 'medium must be a Soroban symbol (1..=32 of [A-Za-z0-9_])');
@@ -119,7 +113,7 @@ export class HissekiClient {
   }
 
   async issueChallenge(workId: string, options: IssueChallengeOptions = {}): Promise<IssueChallengeResult> {
-    assertWorkId(workId);
+    assertCanonicalWorkId(workId);
     return this.transport.issueChallenge({
       workId,
       caller: options.caller,
@@ -134,7 +128,7 @@ export class HissekiClient {
     label: string,
     options: RecordMilestoneOptions = {},
   ): Promise<RecordMilestoneResult> {
-    assertWorkId(workId);
+    assertCanonicalWorkId(workId);
     assertLabel(label);
     return this.transport.recordMilestone({
       workId,
@@ -158,7 +152,7 @@ export class HissekiClient {
     timelapseHashOrOptions?: string | SealWorkOptions,
     options?: SealWorkOptions,
   ): Promise<SealWorkResult> {
-    assertWorkId(workId);
+    assertCanonicalWorkId(workId);
     const timelapseHash =
       typeof timelapseHashOrOptions === 'string' ? timelapseHashOrOptions : undefined;
     const resolved = (typeof timelapseHashOrOptions === 'object' ? timelapseHashOrOptions : options) ?? {};
@@ -173,7 +167,7 @@ export class HissekiClient {
 
   /** Public read. No account, no signature, no relayer. */
   verify(workIdOrSealRef: string): Promise<VerificationTimeline> {
-    assertWorkId(workIdOrSealRef);
+    assertCanonicalWorkId(workIdOrSealRef);
     return this.transport.verify(workIdOrSealRef);
   }
 }

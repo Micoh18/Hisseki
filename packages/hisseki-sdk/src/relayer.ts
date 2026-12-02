@@ -94,8 +94,55 @@ export interface FeeBumpOptions {
   rpcUrl: string;
   /** Max fee per operation in stroops. Should be at least 10× the inner fee. */
   baseFee?: string;
+  /**
+   * Signs the inner transaction when it has no source signature yet.
+   * A keypair must be the inner source account. A callback must leave a
+   * signature that verifies under that source account.
+   */
+  innerSigner?: Keypair | ((tx: Transaction) => void);
   /** Replace RPC submission in tests. Receives the signed fee-bump XDR. */
   sendTransaction?: (xdr: string) => Promise<RelayerSubmitResult>;
+}
+
+/** True when one envelope signature verifies under the inner source account. */
+export function innerSourceHasSigned(inner: Transaction): boolean {
+  if (inner.signatures.length === 0) return false;
+  let source: Keypair;
+  try {
+    source = Keypair.fromPublicKey(inner.source);
+  } catch {
+    return false;
+  }
+  const hash = inner.hash();
+  return inner.signatures.some((decorated) => {
+    try {
+      return source.verify(hash, decorated.signature);
+    } catch {
+      return false;
+    }
+  });
+}
+
+function ensureInnerSigned(inner: Transaction, innerSigner: FeeBumpOptions['innerSigner']): void {
+  if (!innerSourceHasSigned(inner) && innerSigner) {
+    if (typeof innerSigner === 'function') {
+      innerSigner(inner);
+    } else {
+      if (innerSigner.publicKey() !== inner.source) {
+        throw new HissekiProtocolError(
+          'InvalidInput',
+          'Fee-bump inner signer must be the transaction source account',
+        );
+      }
+      inner.sign(innerSigner);
+    }
+  }
+  if (!innerSourceHasSigned(inner)) {
+    throw new HissekiProtocolError(
+      'InvalidInput',
+      'Fee-bump inner transaction must be signed by its source account',
+    );
+  }
 }
 
 /**
@@ -111,6 +158,7 @@ export class FeeBumpRelayerAdapter implements RelayerAdapter {
     if (!(inner instanceof Transaction)) {
       throw new HissekiProtocolError('InvalidInput', 'Fee-bump inner envelope must be a regular transaction');
     }
+    ensureInnerSigned(inner, this.options.innerSigner);
     const feeBump = TransactionBuilder.buildFeeBumpTransaction(
       sponsor,
       this.options.baseFee ?? '1000000',
