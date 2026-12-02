@@ -1,0 +1,407 @@
+import {
+  Account,
+  Address,
+  Contract,
+  Keypair,
+  Operation,
+  TransactionBuilder,
+  authorizeEntry,
+  nativeToScVal,
+  rpc,
+  scValToNative,
+  type Transaction,
+  type xdr,
+} from '@stellar/stellar-sdk';
+import {
+  decodeChallenge,
+  decodeMilestone,
+  decodeSeal,
+  decodeVerificationBundle,
+  decodeWork,
+} from './decode.js';
+import { HissekiProtocolError, hissekiErrorFromMessage } from './errors.js';
+import { assembleTimeline } from './timeline.js';
+import type {
+  HissekiNetwork,
+  IssueChallengeResult,
+  OpenWorkResult,
+  PreparedSorobanCall,
+  ProtocolTransport,
+  RecordMilestoneResult,
+  RelayerAdapter,
+  SealWorkResult,
+  VerificationTimeline,
+} from './types.js';
+
+export interface HissekiRpc {
+  getAccount(address: string): Promise<{ accountId(): string; sequenceNumber(): string }>;
+  simulateTransaction(tx: Transaction): Promise<rpc.Api.SimulateTransactionResponse>;
+  getTransaction?(hash: string): Promise<rpc.Api.GetTransactionResponse>;
+  sendTransaction?(tx: Transaction): Promise<{ hash: string; status: string }>;
+}
+
+export function networkDefaults(network: HissekiNetwork): { rpcUrl: string; passphrase: string } {
+  switch (network) {
+    case 'mainnet':
+      return {
+        rpcUrl: 'https://mainnet.sorobanrpc.com',
+        passphrase: 'Public Global Stellar Network ; September 2015',
+      };
+    case 'futurenet':
+      return {
+        rpcUrl: 'https://rpc-futurenet.stellar.org',
+        passphrase: 'Test SDF Future Network ; October 2022',
+      };
+    case 'local':
+      return {
+        rpcUrl: 'http://localhost:8000/soroban/rpc',
+        passphrase: 'Standalone Network ; February 2017',
+      };
+    case 'testnet':
+      return {
+        rpcUrl: 'https://soroban-testnet.stellar.org',
+        passphrase: 'Test SDF Network ; September 2015',
+      };
+    default: {
+      const exhaustive: never = network;
+      return exhaustive;
+    }
+  }
+}
+
+function sleep(ms: number): Promise<void> {
+  return new Promise((resolve) => {
+    setTimeout(resolve, ms);
+  });
+}
+
+function scString(value: string): xdr.ScVal {
+  return nativeToScVal(value, { type: 'string' });
+}
+
+function scSymbol(value: string): xdr.ScVal {
+  return nativeToScVal(value, { type: 'symbol' });
+}
+
+function scAddress(value: string): xdr.ScVal {
+  return Address.fromString(value).toScVal();
+}
+
+function scU64(value: bigint): xdr.ScVal {
+  return nativeToScVal(value, { type: 'u64' });
+}
+
+function scBytes32(hex: string): xdr.ScVal {
+  const normalized = hex.startsWith('0x') ? hex.slice(2) : hex;
+  if (!/^[0-9a-fA-F]{64}$/.test(normalized)) {
+    throw new HissekiProtocolError('InvalidInput', 'Expected a 32-byte hex hash');
+  }
+  const bytes = new Uint8Array(32);
+  for (let i = 0; i < 32; i += 1) {
+    bytes[i] = Number.parseInt(normalized.slice(i * 2, i * 2 + 2), 16);
+  }
+  return nativeToScVal(bytes);
+}
+
+function scOptionalBytes32(hex?: string): xdr.ScVal {
+  if (!hex) return nativeToScVal(null);
+  return scBytes32(hex);
+}
+
+function scBytes32Vec(hexes: string[]): xdr.ScVal {
+  return nativeToScVal(hexes.map((hex) => {
+    const normalized = hex.startsWith('0x') ? hex.slice(2) : hex;
+    const bytes = new Uint8Array(32);
+    for (let i = 0; i < 32; i += 1) {
+      bytes[i] = Number.parseInt(normalized.slice(i * 2, i * 2 + 2), 16);
+    }
+    return bytes;
+  }));
+}
+
+function simulationError(sim: rpc.Api.SimulateTransactionResponse): HissekiProtocolError {
+  const message = rpc.Api.isSimulationError(sim) ? sim.error : 'Simulation failed';
+  return hissekiErrorFromMessage(message) ?? new HissekiProtocolError('InvalidInput', message);
+}
+
+export interface SorobanTransportOptions {
+  contractId: string;
+  network: HissekiNetwork;
+  rpcUrl?: string;
+  networkPassphrase?: string;
+  sourceAccount?: string;
+  signerSecret?: string;
+  relayer?: RelayerAdapter;
+  rpc?: HissekiRpc;
+  confirmationAttempts?: number;
+  confirmationDelayMs?: number;
+}
+
+/**
+ * RPC-backed transport. `verify` is a read-only `simulateTransaction` and needs
+ * no wallet. Writes simulate, sign the artist's auth entries, and submit
+ * through the configured relayer so the artist is not the fee source.
+ */
+export class SorobanTransport implements ProtocolTransport {
+  readonly network: HissekiNetwork;
+  readonly contractId: string;
+  private readonly rpcUrl: string;
+  private readonly passphrase: string;
+  private readonly sourceAccount?: string;
+  private readonly signerSecret?: string;
+  private readonly relayer?: RelayerAdapter;
+  private readonly rpc?: HissekiRpc;
+  private readonly confirmationAttempts: number;
+  private readonly confirmationDelayMs: number;
+  private readonly contract: Contract;
+
+  constructor(options: SorobanTransportOptions) {
+    const defaults = networkDefaults(options.network);
+    this.network = options.network;
+    this.contractId = options.contractId;
+    this.rpcUrl = options.rpcUrl ?? defaults.rpcUrl;
+    this.passphrase = options.networkPassphrase ?? defaults.passphrase;
+    this.sourceAccount = options.sourceAccount;
+    this.signerSecret = options.signerSecret;
+    this.relayer = options.relayer;
+    this.rpc = options.rpc;
+    this.confirmationAttempts = options.confirmationAttempts ?? 8;
+    this.confirmationDelayMs = options.confirmationDelayMs ?? 1000;
+    this.contract = new Contract(options.contractId);
+  }
+
+  private server(): HissekiRpc {
+    if (this.rpc) return this.rpc;
+    return new rpc.Server(this.rpcUrl, { allowHttp: this.rpcUrl.startsWith('http://') });
+  }
+
+  async openWork(input: {
+    artist: string;
+    workId: string;
+    medium: string;
+    signerSecret?: string;
+  }): Promise<OpenWorkResult> {
+    const native = await this.invoke(
+      'open_work',
+      [scAddress(input.artist), scString(input.workId), scSymbol(input.medium)],
+      input.signerSecret ?? this.signerSecret,
+      false,
+    );
+    return {
+      work: decodeWork(native.value),
+      txHash: native.txHash,
+      confirmed: native.confirmed,
+      network: this.network,
+      contractId: this.contractId,
+    };
+  }
+
+  async issueChallenge(input: {
+    workId: string;
+    caller?: string;
+    signerSecret?: string;
+  }): Promise<IssueChallengeResult> {
+    if (!input.caller) {
+      throw new HissekiProtocolError(
+        'InvalidInput',
+        'issueChallenge on RPC requires options.caller (the artist or protocol admin)',
+      );
+    }
+    const native = await this.invoke(
+      'issue_challenge',
+      [scString(input.workId), scAddress(input.caller)],
+      input.signerSecret ?? this.signerSecret,
+      false,
+    );
+    return {
+      challenge: decodeChallenge(native.value),
+      txHash: native.txHash,
+      confirmed: native.confirmed,
+      network: this.network,
+      contractId: this.contractId,
+    };
+  }
+
+  async recordMilestone(input: {
+    workId: string;
+    challengeId: string;
+    evidenceHashes: string[];
+    label: string;
+    signerSecret?: string;
+  }): Promise<RecordMilestoneResult> {
+    const native = await this.invoke(
+      'record_milestone',
+      [
+        scString(input.workId),
+        scU64(BigInt(input.challengeId)),
+        scBytes32Vec(input.evidenceHashes),
+        scString(input.label),
+      ],
+      input.signerSecret ?? this.signerSecret,
+      false,
+    );
+    return {
+      milestone: decodeMilestone(native.value),
+      txHash: native.txHash,
+      confirmed: native.confirmed,
+      network: this.network,
+      contractId: this.contractId,
+    };
+  }
+
+  async sealWork(input: {
+    workId: string;
+    finalExportHash: string;
+    timelapseHash?: string;
+    signerSecret?: string;
+  }): Promise<SealWorkResult> {
+    const native = await this.invoke(
+      'seal_work',
+      [scString(input.workId), scBytes32(input.finalExportHash), scOptionalBytes32(input.timelapseHash)],
+      input.signerSecret ?? this.signerSecret,
+      false,
+    );
+    const seal = decodeSeal(native.value);
+    const timeline = await this.verify(input.workId).catch(() => undefined);
+    return {
+      seal,
+      work: timeline?.work ?? {
+        artist: '',
+        workId: input.workId,
+        medium: '',
+        status: 'sealed',
+        openedLedger: seal.sealedLedger,
+        openedAt: seal.sealedAt,
+        milestoneCount: seal.milestoneCount,
+        finalExportHash: seal.finalExportHash,
+        timelapseHash: seal.timelapseHash,
+        sealedLedger: seal.sealedLedger,
+        sealedAt: seal.sealedAt,
+        spanSeconds: seal.spanSeconds,
+      },
+      txHash: native.txHash,
+      confirmed: native.confirmed,
+      network: this.network,
+      contractId: this.contractId,
+    };
+  }
+
+  async verify(workId: string): Promise<VerificationTimeline> {
+    const native = await this.invoke('verify', [scString(workId)], undefined, true);
+    const bundle = decodeVerificationBundle(native.value);
+    return assembleTimeline({
+      network: this.network,
+      contractId: this.contractId,
+      work: bundle.work,
+      milestones: bundle.milestones,
+      seal: bundle.seal,
+      transactions: native.txHash
+        ? [{ hash: native.txHash, url: '', label: 'verify (simulation)' }]
+        : [],
+    });
+  }
+
+  private async invoke(
+    method: string,
+    args: xdr.ScVal[],
+    signerSecret: string | undefined,
+    readOnly: boolean,
+  ): Promise<{ value: unknown; txHash?: string; confirmed: boolean }> {
+    const server = this.server();
+    const sourceKey = this.sourceAccount ?? Keypair.random().publicKey();
+    let account: Account;
+    try {
+      const loaded = await server.getAccount(sourceKey);
+      account = new Account(loaded.accountId(), loaded.sequenceNumber());
+    } catch {
+      account = new Account(sourceKey, '0');
+    }
+
+    const tx = new TransactionBuilder(account, {
+      fee: '100',
+      networkPassphrase: this.passphrase,
+    })
+      .addOperation(this.contract.call(method, ...args))
+      .setTimeout(60)
+      .build();
+
+    const simulation = await server.simulateTransaction(tx);
+    if (rpc.Api.isSimulationError(simulation) || rpc.Api.isSimulationRestore(simulation)) {
+      throw simulationError(simulation);
+    }
+    if (!rpc.Api.isSimulationSuccess(simulation) || !simulation.result) {
+      throw new HissekiProtocolError('InvalidInput', `${method} simulation returned no result`);
+    }
+    const simulated = scValToNative(simulation.result.retval);
+
+    if (readOnly) {
+      return { value: simulated, confirmed: true };
+    }
+
+    const signer = signerSecret ? Keypair.fromSecret(signerSecret) : undefined;
+    const auth = signer
+      ? await Promise.all(
+          simulation.result.auth.map((entry) =>
+            authorizeEntry(entry, signer, simulation.latestLedger + 120, this.passphrase),
+          ),
+        )
+      : simulation.result.auth;
+
+    const original = tx.operations[0];
+    if (!original || original.type !== 'invokeHostFunction') {
+      throw new HissekiProtocolError('InvalidInput', 'Simulation did not return an invokeHostFunction');
+    }
+    const assembled = rpc
+      .assembleTransaction(tx, simulation)
+      .clearOperations()
+      .addOperation(
+        Operation.invokeHostFunction({
+          func: original.func,
+          auth,
+        }),
+      )
+      .build();
+
+    const prepared: PreparedSorobanCall = {
+      method,
+      contractId: this.contractId,
+      network: this.network,
+      networkPassphrase: this.passphrase,
+      rpcUrl: this.rpcUrl,
+      funcXdr: original.func.toXDR('base64'),
+      authXdr: auth.map((entry) => entry.toXDR('base64')),
+      transactionXdr: assembled.toXDR(),
+    };
+
+    if (!this.relayer) {
+      throw new HissekiProtocolError(
+        'InvalidInput',
+        'A RelayerAdapter is required to submit a state-changing call. verify() does not need one.',
+      );
+    }
+    const submitted = await this.relayer.submitSorobanCall(prepared);
+    const confirmedValue = await this.confirmReturnValue(server, submitted.hash);
+    return {
+      value: confirmedValue ?? simulated,
+      txHash: submitted.hash,
+      confirmed: confirmedValue !== undefined,
+    };
+  }
+
+  private async confirmReturnValue(server: HissekiRpc, hash: string): Promise<unknown | undefined> {
+    if (!server.getTransaction || this.confirmationAttempts <= 0) return undefined;
+    for (let attempt = 0; attempt < this.confirmationAttempts; attempt += 1) {
+      if (attempt > 0 && this.confirmationDelayMs > 0) {
+        await sleep(this.confirmationDelayMs);
+      }
+      const result = await server.getTransaction(hash);
+      if (result.status === rpc.Api.GetTransactionStatus.SUCCESS) {
+        return result.returnValue ? scValToNative(result.returnValue) : undefined;
+      }
+      if (result.status === rpc.Api.GetTransactionStatus.FAILED) {
+        throw new HissekiProtocolError('InvalidInput', `Transaction ${hash} failed on-chain`);
+      }
+    }
+    return undefined;
+  }
+}
