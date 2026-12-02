@@ -1,21 +1,31 @@
 import type { Metadata } from "next";
-import { Instrument_Serif, Inter, JetBrains_Mono } from "next/font/google";
+import localFont from "next/font/local";
 import "./globals.css";
 
-const display = Instrument_Serif({
-  subsets: ["latin"],
+const display = localFont({
+  src: "../fonts/instrument-serif/InstrumentSerif-Regular.woff2",
   weight: "400",
+  style: "normal",
+  display: "swap",
+  adjustFontFallback: "Times New Roman",
   variable: "--font-instrument",
 });
 
-const sans = Inter({
-  subsets: ["latin"],
+const sans = localFont({
+  src: "../fonts/inter/Inter-Variable.woff2",
+  weight: "100 900",
+  style: "normal",
+  display: "swap",
+  adjustFontFallback: "Arial",
   variable: "--font-inter",
 });
 
-const mono = JetBrains_Mono({
-  subsets: ["latin"],
-  weight: ["400", "500", "600"],
+const mono = localFont({
+  src: "../fonts/jetbrains-mono/JetBrainsMono-Variable.woff2",
+  weight: "100 800",
+  style: "normal",
+  display: "swap",
+  adjustFontFallback: "Arial",
   variable: "--font-jetbrains",
 });
 
