@@ -5,19 +5,17 @@ import { InMemoryProtocolAdapter } from "./memory";
  * Punto único de enchufe del protocolo.
  *
  * Hoy resuelve al adaptador en memoria (Stellar Testnet simulado,
- * persistido en el servidor, obra demo `work_demo_01` precargada).
+ * persistido en el servidor, obra demo `tucara/obra-demo-01` precargada).
+ * `/w/work_demo_01` sigue resolviendo esa misma obra.
  *
  * Cuando `@hisseki/sdk` esté en el monorepo, este archivo es el único
- * que cambia:
+ * que cambia. Las firmas ya coinciden con el cliente:
  *
- *   import { Hisseki } from "@hisseki/sdk";
- *   export const protocol = new Hisseki({
- *     network: "testnet",
- *     relayer: process.env.HISSEKI_RELAYER_URL,
- *   });
- *
- * La UI llama openWork, issueChallenge, recordMilestone, sealWork,
- * verify y sha256Hex. No conoce el transporte.
+ *   openWork(artist, slug, options?)
+ *   issueChallenge(workId, { caller })
+ *   recordMilestone(workId, challenge, hashes, label, { artist })
+ *   sealWork(workId, exportHash, timelapseHash, { artist })
+ *   verify(workId)   // workId = canonicalWorkId(artist, slug)
  */
 const globalForProtocol = globalThis as unknown as {
   __hissekiProtocol?: InMemoryProtocolAdapter;
@@ -35,4 +33,5 @@ export const protocol = getProtocol();
 export type { HissekiProtocol, Timeline, WorkRecord, ArtistRecord } from "./types";
 export { ProtocolError, isProtocolError } from "./errors";
 export { sha256Hex } from "./sha256";
-export { DEMO_WORK_ID } from "./demo";
+export { canonicalWorkId, DEMO_WORK_ID, DEMO_WORK_ALIAS, resolveWorkId } from "./ids";
+export { deriveChallengeCode } from "./challenge-code";

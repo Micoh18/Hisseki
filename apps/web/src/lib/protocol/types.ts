@@ -52,6 +52,8 @@ export type TxRef = {
 export type ChallengeRecord = {
   code: string;
   kind: ChallengeKind;
+  /** 32 hex = 16 bytes. Publicado para recomputar el código. */
+  salt: string;
   ledger: number;
   txHash: string;
   issuedAt: string;
@@ -65,6 +67,8 @@ export type MilestoneRecord = {
   label: string;
   kind: ChallengeKind;
   challenge: string;
+  /** Copia del salt del desafío consumido. 32 hex. */
+  salt: string;
   ledger: number;
   txHash: string;
   timestamp: string;
@@ -142,8 +146,10 @@ export type PendingChallenge = {
 };
 
 export type StoreData = {
-  version: 1;
+  version: 2;
   ledgerCursor: number;
+  /** Nonce monótono mezclado en la preimagen de cada código nuevo. */
+  challengeNonce: number;
   artists: ArtistRecord[];
   works: WorkRecord[];
   reports: ReportRecord[];
@@ -155,6 +161,8 @@ export type StoreData = {
 export type IssuedChallenge = {
   challenge: string;
   kind: ChallengeKind;
+  /** 32 caracteres hex. */
+  salt: string;
   ledgerRef: TxRef;
   expiresAt: string;
   windowSeconds: number;
@@ -166,6 +174,7 @@ export type TimelineMilestone = {
   label: string;
   kind: ChallengeKind;
   challenge: string;
+  salt: string;
   ledger: number;
   txHash: string;
   timestamp: string;
@@ -197,25 +206,33 @@ export type Timeline = {
 };
 
 export interface HissekiProtocol {
+  /**
+   * `artist` es el handle (o la dirección) y `slug` es local.
+   * El `workId` devuelto es `canonicalWorkId(artist, slug)`.
+   */
   openWork(
-    artist: ArtistIdentity,
+    artist: string,
+    slug: string,
     options?: { title?: string | null; medium?: string },
   ): Promise<{ workId: string }>;
 
+  /** `options.caller` es obligatorio: el artista dueño de la obra. */
   issueChallenge(
     workId: string,
-    options?: { kind?: ChallengeKind; windowSeconds?: number },
+    options: { caller: string; kind?: ChallengeKind; windowSeconds?: number },
   ): Promise<IssuedChallenge>;
 
+  /** `options.artist` es obligatorio y tiene que coincidir con el dueño. */
   recordMilestone(
     workId: string,
     challenge: string,
     evidenceHashes: string[],
     label: string,
-    fileName?: string,
+    options: { artist: string; fileName?: string },
   ): Promise<{ milestoneId: string; txRef: TxRef }>;
 
   /**
+   * `options.artist` es obligatorio.
    * D1: si llega `closingChallenge`, se valida (vigente, de un solo uso,
    * perteneciente a la obra) y se ancla como hito de cierre.
    * Siempre exige al menos un hito previo.
@@ -223,8 +240,8 @@ export interface HissekiProtocol {
   sealWork(
     workId: string,
     exportHash: string,
-    timelapseHash?: string,
-    closingChallenge?: string,
+    timelapseHash: string | undefined,
+    options: { artist: string; closingChallenge?: string },
   ): Promise<{ sealRef: string; txRef: TxRef }>;
 
   /** Público. Sin wallet y sin sesión. */

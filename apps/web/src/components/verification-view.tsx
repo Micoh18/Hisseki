@@ -8,6 +8,7 @@ import { IconCheck, IconExternal, IconImage, IconPlay, IconQr } from "@/componen
 import { ReportModal, ShareModal } from "@/components/modals";
 import { ChallengeStamp } from "@/components/stamp";
 import { TimelapsePlayer } from "@/components/timelapse-player";
+import { isDemoWork } from "@/lib/protocol/ids";
 import type { Timeline } from "@/lib/protocol/types";
 import { dayWord, formatClt, hitoWord, ledgerUrl, shortHash, txUrl } from "@/lib/protocol/stellar";
 
@@ -99,7 +100,7 @@ export function VerificationView({ timeline }: { timeline: Timeline }) {
             </div>
             <div className="hk-frame">
               <Artwork variant={variant} stage={stage} />
-              {timeline.workId === "work_demo_01" && (
+              {isDemoWork(timeline.workId) && (
                 <div className="hk-placeholder-note">
                   <strong>Placeholder · Ilustración digital real de Tucara</strong>
                   Reemplazar con la exportación final (PNG/JPG)

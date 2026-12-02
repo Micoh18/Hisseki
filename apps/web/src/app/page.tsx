@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { Artwork } from "@/components/artwork";
+import { DEMO_WORK_ID } from "@/lib/protocol/ids";
 import { MarkWord } from "@/components/brand";
 import { ChallengeStamp } from "@/components/stamp";
 
@@ -9,7 +10,7 @@ export default function HomePage() {
       <header className="hk-topbar">
         <MarkWord />
         <nav className="hk-nav">
-          <Link href="/w/work_demo_01">Verificar</Link>
+          <Link href={`/w/${DEMO_WORK_ID}`}>Verificar</Link>
           <Link href="/compare">Comparar</Link>
           <Link href="/studio/login">Estudio</Link>
           <Link href="/protocol">Protocolo</Link>
@@ -29,7 +30,7 @@ export default function HomePage() {
           y sin comisiones para el artista.
         </p>
         <div className="hk-cta-row">
-          <Link className="btn btn-ink" href="/w/work_demo_01">Ver la obra demo</Link>
+          <Link className="btn btn-ink" href={`/w/${DEMO_WORK_ID}`}>Ver la obra demo</Link>
           <Link className="btn btn-ghost" href="/compare">Comparar con una imagen</Link>
           <Link className="btn btn-ghost" href="/studio/login">Entrar al estudio</Link>
         </div>
@@ -43,12 +44,12 @@ export default function HomePage() {
                 <ChallengeStamp code="HK-19C4" ledger={54847810} />
               </div>
             </div>
-            <p className="hk-kicker" style={{ marginTop: 14 }}>Obra demo · work_demo_01</p>
+            <p className="hk-kicker" style={{ marginTop: 14 }}>Obra demo · {DEMO_WORK_ID}</p>
             <h2>3 hitos · 4 días · 3 ledgers</h2>
             <p className="hk-lede" style={{ marginBottom: 12 }}>
               Ilustración digital de Tucara, anclada en Stellar Testnet. La ficha pública no pide cuenta.
             </p>
-            <Link className="btn btn-ghost" href="/w/work_demo_01">Abrir la ficha verificada</Link>
+            <Link className="btn btn-ghost" href={`/w/${DEMO_WORK_ID}`}>Abrir la ficha verificada</Link>
           </article>
           <div style={{ display: "grid", gap: 12 }}>
             <Link className="hk-linkcard" href="/compare">

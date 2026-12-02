@@ -88,6 +88,7 @@ export function WorkStudio({
             expiresAt: active.expiresAt,
             windowSeconds: active.windowSeconds,
             reused: true,
+            salt: active.salt,
           }
         : null;
 
@@ -295,6 +296,9 @@ export function WorkStudio({
                         <p className="code mono">{shown.challenge}</p>
                         <p className="mono" style={{ margin: "4px 0", color: "var(--color-text-secondary)", fontSize: 12 }}>
                           Ledger #{shown.ledgerRef.ledger}
+                        </p>
+                        <p className="mono" style={{ margin: "0 0 4px", color: "var(--color-text-muted)", fontSize: 11, wordBreak: "break-all" }}>
+                          salt {shown.salt}
                         </p>
                         <p className={`hk-countdown mono ${remaining < 5 * 60 * 1000 ? "is-warn" : ""}`}>
                           {expired ? "Venció. Pide otro, es inmediato." : `Vigente ${clockLeft(remaining)} · ventana ${Math.round(shown.windowSeconds / 60)} min`}

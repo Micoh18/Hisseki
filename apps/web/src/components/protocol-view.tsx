@@ -7,41 +7,47 @@ import { IconCopy } from "@/components/icons";
 
 const SNIPPETS: { name: string; summary: string; code: string }[] = [
   {
-    name: "openWork()",
-    summary: "Abre una obra para el artista autenticado con Passkey y devuelve su work_id.",
-    code: "const workId = await hisseki.openWork(artist)",
+    name: "openWork(artist, slug)",
+    summary: "El slug es local. El workId guardado es canónico: artist/slug. Nadie ocupa el id de otro.",
+    code: "const workId = canonicalWorkId(artist, slug)\n// \"tucara/obra-demo-01\"\n\nconst opened = await hisseki.openWork(artist, slug, {\n  medium: 'Ilustración digital',\n})",
   },
   {
     name: "issueChallenge()",
-    summary: "Emite un desafío HK único ligado al ledger actual: no se conoce antes ni se puede antedatar.",
-    code: "const { challenge, ledgerRef } =\n  await hisseki.issueChallenge(workId)",
+    summary: "Emite un HK-XXXX con un salt de 16 bytes. options.caller es quien crea la obra.",
+    code: "const issued = await hisseki.issueChallenge(workId, {\n  caller: artist,\n})\n// issued.challenge  →  HK-XXXX\n// issued.salt       →  32 hex",
   },
   {
     name: "recordMilestone()",
-    summary: "Ancla el hito con los hashes de evidencia. Sin fees para el artista.",
-    code: "await hisseki.recordMilestone(workId,\n  challenge, [canvasHash], 'Boceto / inicio')",
+    summary: "Ancla el hito y copia el salt del desafío. options.artist es obligatorio.",
+    code: "await hisseki.recordMilestone(\n  workId,\n  issued.challenge,\n  [canvasHash],\n  'Boceto / inicio',\n  { artist },\n)",
   },
   {
     name: "sealWork()",
-    summary: "Sella la obra con la huella de la exportación y del timelapse. Acepta un desafío de cierre.",
-    code: "const sealRef = await hisseki.sealWork(\n  workId, exportHash, timelapseHash)",
+    summary: "Sella con la huella de la exportación. options.artist es obligatorio. Puede llevar un desafío de cierre.",
+    code: "const sealRef = await hisseki.sealWork(\n  workId,\n  exportHash,\n  timelapseHash,\n  { artist },\n)",
   },
   {
     name: "verify()",
-    summary: "Devuelve la línea de tiempo verificable. Público, de solo lectura y sin auth.",
-    code: "const timeline =\n  await hisseki.verify('work_demo_01')",
+    summary: "Línea de tiempo pública. Recibe el id canónico. work_demo_01 sigue como alias.",
+    code: "const timeline = await hisseki.verify(\n  'tucara/obra-demo-01',\n)",
+  },
+  {
+    name: "deriveChallengeCode()",
+    summary: "Recomputa el HK-XXXX con el salt publicado. El salt mide 16 bytes; sin él el código no se deriva.",
+    code: "const code = deriveChallengeCode({\n  workId,\n  ledgerSequence,\n  ledgerTimestamp,\n  nonce,\n  salt, // Uint8Array de 16 bytes\n  contractAddress,\n})",
   },
 ];
 
 const MANIFEST = `{
   "protocol": "hisseki/v0",
-  "work_id": "work_demo_01",
+  "work_id": "tucara/obra-demo-01",
+  "alias": "work_demo_01",
   "status": "sealed",
   "network": "stellar-testnet"
 }`;
 
 export function ProtocolView() {
-  const [workId, setWorkId] = useState("work_demo_01");
+  const [workId, setWorkId] = useState("tucara/obra-demo-01");
   const [output, setOutput] = useState<string>("Pulsa verificar para leer la ficha pública.");
   const [copied, setCopied] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
@@ -54,7 +60,12 @@ export function ProtocolView() {
   async function run() {
     setBusy(true);
     try {
-      const response = await fetch(`/api/verify/${encodeURIComponent(workId.trim())}`);
+      const path = workId
+        .trim()
+        .split("/")
+        .map((part) => encodeURIComponent(part))
+        .join("/");
+      const response = await fetch(`/api/verify/${path}`);
       const body = await response.json();
       setOutput(JSON.stringify(body, null, 2));
     } catch {
@@ -104,7 +115,7 @@ export function ProtocolView() {
         </p>
 
         <h2 style={{ fontSize: 14, letterSpacing: "0.12em", textTransform: "uppercase", color: "var(--color-text-muted)" }}>
-          5 primitivas del SDK
+          primitivas del SDK
         </h2>
         <div className="hk-primitives">
           {SNIPPETS.map((snippet, index) => (
@@ -138,7 +149,11 @@ export function ProtocolView() {
           <header>
             <strong>verify() en vivo</strong>
           </header>
-          <p>Consulta pública contra el adaptador local. La misma ficha que abre <span className="mono">/w/work_demo_01</span>.</p>
+          <p>
+            Consulta pública contra el adaptador local. La misma ficha que abre{" "}
+            <span className="mono">/w/tucara/obra-demo-01</span>. El alias{" "}
+            <span className="mono">work_demo_01</span> también responde.
+          </p>
           <div className="hk-lab-row">
             <input className="hk-input" value={workId} onChange={(event) => setWorkId(event.target.value)} aria-label="work_id" />
             <button className="btn btn-ink" type="button" disabled={busy} onClick={run}>

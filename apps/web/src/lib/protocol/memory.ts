@@ -1,14 +1,15 @@
 import "server-only";
 import { randomBytes, randomUUID } from "node:crypto";
-import { assertLiveChallengeCode, CHALLENGE_ALPHABET } from "./alphabet";
+import { assertLiveChallengeCode } from "./alphabet";
+import { deriveChallengeCode, HISSEKI_CONTRACT_ID, saltToHex } from "./challenge-code";
 import { ProtocolError } from "./errors";
+import { canonicalWorkId, resolveWorkId } from "./ids";
 import { loadStore, saveStore } from "./persistence";
 import { isSha256Hex, sha256HexSync } from "./sha256";
 import { elapsedLabel, spanDaysInclusive } from "./stellar";
 import {
   DEFAULT_CHALLENGE_WINDOW_SECONDS,
   NETWORK,
-  type ArtistIdentity,
   type ArtistRecord,
   type ChallengeKind,
   type ChallengeRecord,
@@ -51,21 +52,55 @@ function usedCodes(store: StoreData): Set<string> {
   return codes;
 }
 
-function issueCode(store: StoreData): string {
+function issueDerivedCode(
+  store: StoreData,
+  workId: string,
+  ledger: number,
+  atIso: string,
+): { code: string; salt: string } {
   const taken = usedCodes(store);
-  for (let attempt = 0; attempt < 24; attempt++) {
-    const bytes = randomBytes(4);
-    let body = "";
-    for (let i = 0; i < 4; i++) body += CHALLENGE_ALPHABET[bytes[i] % CHALLENGE_ALPHABET.length];
-    const code = `HK-${body}`;
+  for (let attempt = 0; attempt < 8; attempt++) {
+    const salt = randomBytes(16);
+    const nonce = store.challengeNonce;
+    store.challengeNonce += 1;
+    const code = deriveChallengeCode({
+      workId,
+      ledgerSequence: ledger,
+      ledgerTimestamp: Math.floor(Date.parse(atIso) / 1000),
+      nonce,
+      salt,
+      contractAddress: HISSEKI_CONTRACT_ID,
+    });
     assertLiveChallengeCode(code);
-    if (!taken.has(code)) return code;
+    if (!taken.has(code)) return { code, salt: saltToHex(salt) };
   }
   throw new ProtocolError("CHALLENGE_SPACE", "No pudimos emitir un código nuevo. Intenta de nuevo.");
 }
 
+function ownerHandle(store: StoreData, work: WorkRecord): string {
+  const artist = store.artists.find((item) => item.id === work.artistId);
+  if (!artist) throw new ProtocolError("NO_ARTIST", "No encontramos a quien creó esta obra.");
+  return artist.handle;
+}
+
+function assertActor(store: StoreData, work: WorkRecord, actor: string | undefined, label: "caller" | "artist"): void {
+  if (!actor?.trim()) {
+    throw new ProtocolError(
+      "UNAUTHORIZED",
+      label === "caller"
+        ? "Falta options.caller para emitir el desafío."
+        : "Falta options.artist para anclar este paso.",
+    );
+  }
+  const handle = ownerHandle(store, work);
+  if (actor !== handle && actor !== work.artistId) {
+    throw new ProtocolError("UNAUTHORIZED", "Solo quien creó la obra puede anclar este paso.");
+  }
+}
+
 function requireWork(store: StoreData, workId: string): WorkRecord {
-  const work = store.works.find((item) => item.id === workId);
+  const resolved = resolveWorkId(workId);
+  const work = store.works.find((item) => item.id === resolved);
   if (!work) throw new ProtocolError("NOT_FOUND", "No encontramos esta obra.");
   return work;
 }
@@ -106,6 +141,7 @@ function toTimeline(store: StoreData, work: WorkRecord): Timeline | null {
       label: milestone.label,
       kind: milestone.kind,
       challenge: milestone.challenge,
+      salt: milestone.salt,
       ledger: milestone.ledger,
       txHash: milestone.txHash,
       timestamp: milestone.timestamp,
@@ -181,13 +217,20 @@ export class InMemoryProtocolAdapter implements HissekiProtocol {
   }
 
   async openWork(
-    artist: ArtistIdentity,
+    artist: string,
+    slug: string,
     options?: { title?: string | null; medium?: string },
   ): Promise<{ workId: string }> {
     return this.mutate((store) => {
-      const owner = store.artists.find((item) => item.id === artist.id);
+      const key = artist.trim().replace(/^@/, "").toLowerCase();
+      const owner = store.artists.find((item) => item.handle === key || item.id === artist);
       if (!owner) throw new ProtocolError("NO_ARTIST", "Entra de nuevo para abrir una obra.");
-      const id = `work_${randomBytes(3).toString("hex")}`;
+      let id = canonicalWorkId(owner.handle, slug.trim());
+      if (store.works.some((item) => item.id === id)) {
+        const suffix = randomBytes(2).toString("hex");
+        const base = slug.trim().replace(/-+$/g, "").slice(0, 40);
+        id = canonicalWorkId(owner.handle, `${base}-${suffix}`);
+      }
       const work: WorkRecord = {
         id,
         artistId: owner.id,
@@ -209,14 +252,15 @@ export class InMemoryProtocolAdapter implements HissekiProtocol {
 
   async issueChallenge(
     workId: string,
-    options?: { kind?: ChallengeKind; windowSeconds?: number },
+    options: { caller: string; kind?: ChallengeKind; windowSeconds?: number },
   ): Promise<IssuedChallenge> {
     return this.mutate((store) => {
       const work = requireWork(store, workId);
+      assertActor(store, work, options?.caller, "caller");
       assertOpen(work);
       const windowSeconds = options?.windowSeconds ?? DEFAULT_CHALLENGE_WINDOW_SECONDS;
-      if (!Number.isFinite(windowSeconds) || windowSeconds < 60 || windowSeconds > 86_400) {
-        throw new ProtocolError("BAD_WINDOW", "La ventana del desafío tiene que quedar entre 1 minuto y 24 horas.");
+      if (!Number.isFinite(windowSeconds) || windowSeconds < 60 || windowSeconds > 7_200) {
+        throw new ProtocolError("BAD_WINDOW", "La ventana del desafío tiene que quedar entre 1 minuto y 2 horas.");
       }
 
       const current = activeChallenge(work);
@@ -224,6 +268,7 @@ export class InMemoryProtocolAdapter implements HissekiProtocol {
         return {
           challenge: current.code,
           kind: current.kind,
+          salt: current.salt,
           ledgerRef: { ledger: current.ledger, txHash: current.txHash, at: current.issuedAt },
           expiresAt: current.expiresAt,
           windowSeconds: current.windowSeconds,
@@ -232,13 +277,14 @@ export class InMemoryProtocolAdapter implements HissekiProtocol {
       }
 
       const kind = inferKind(work, options?.kind);
-      const code = issueCode(store);
-      const tx = stampTx(store, `challenge:${work.id}:${code}`);
+      const tx = stampTx(store, `challenge:${work.id}`);
+      const derived = issueDerivedCode(store, work.id, tx.ledger, tx.at);
       const issuedAt = tx.at;
       const expiresAt = new Date(Date.parse(issuedAt) + windowSeconds * 1000).toISOString();
       const challenge: ChallengeRecord = {
-        code,
+        code: derived.code,
         kind,
+        salt: derived.salt,
         ledger: tx.ledger,
         txHash: tx.txHash,
         issuedAt,
@@ -247,10 +293,11 @@ export class InMemoryProtocolAdapter implements HissekiProtocol {
         used: false,
       };
       work.challenges.push(challenge);
-      work.activeChallengeCode = code;
+      work.activeChallengeCode = derived.code;
       return {
-        challenge: code,
+        challenge: derived.code,
         kind,
+        salt: derived.salt,
         ledgerRef: tx,
         expiresAt,
         windowSeconds,
@@ -264,10 +311,11 @@ export class InMemoryProtocolAdapter implements HissekiProtocol {
     challenge: string,
     evidenceHashes: string[],
     label: string,
-    fileName?: string,
+    options: { artist: string; fileName?: string },
   ): Promise<{ milestoneId: string; txRef: TxRef }> {
     return this.mutate((store) => {
       const work = requireWork(store, workId);
+      assertActor(store, work, options?.artist, "artist");
       assertOpen(work);
       hashesOk(evidenceHashes);
       const cleanLabel = label.trim();
@@ -294,11 +342,12 @@ export class InMemoryProtocolAdapter implements HissekiProtocol {
         label: cleanLabel,
         kind: issued.kind,
         challenge: issued.code,
+        salt: issued.salt,
         ledger: tx.ledger,
         txHash: tx.txHash,
         timestamp: tx.at,
         evidenceHashes,
-        fileName,
+        fileName: options.fileName,
       });
       return { milestoneId, txRef: tx };
     });
@@ -307,12 +356,14 @@ export class InMemoryProtocolAdapter implements HissekiProtocol {
   async sealWork(
     workId: string,
     exportHash: string,
-    timelapseHash?: string,
-    closingChallenge?: string,
+    timelapseHash: string | undefined,
+    options: { artist: string; closingChallenge?: string },
   ): Promise<{ sealRef: string; txRef: TxRef }> {
     return this.mutate((store) => {
       const work = requireWork(store, workId);
+      assertActor(store, work, options?.artist, "artist");
       assertOpen(work);
+      const closingChallenge = options?.closingChallenge;
       if (!isSha256Hex(exportHash)) {
         throw new ProtocolError("BAD_HASH", "La huella de la exportación no es válida.");
       }
@@ -348,6 +399,7 @@ export class InMemoryProtocolAdapter implements HissekiProtocol {
             label: "Exportación final",
             kind: "close",
             challenge: issued.code,
+            salt: issued.salt,
             ledger: anchor.ledger,
             txHash: anchor.txHash,
             timestamp: anchor.at,
@@ -359,7 +411,7 @@ export class InMemoryProtocolAdapter implements HissekiProtocol {
       }
 
       const tx = stampTx(store, `seal:${work.id}`);
-      const sealRef = `seal_${work.id}`;
+      const sealRef = `seal_${work.id.replaceAll("/", "_")}`;
       work.status = "Sealed";
       work.finalExportHash = exportHash;
       if (timelapseHash) work.timelapseHash = timelapseHash;
@@ -387,7 +439,8 @@ export class InMemoryProtocolAdapter implements HissekiProtocol {
 
   async verify(workId: string): Promise<Timeline | null> {
     return this.read((store) => {
-      const work = store.works.find((item) => item.id === workId);
+      const resolved = resolveWorkId(workId);
+      const work = store.works.find((item) => item.id === resolved);
       if (!work) return null;
       return toTimeline(store, work);
     });
@@ -403,7 +456,10 @@ export class InMemoryProtocolAdapter implements HissekiProtocol {
   }
 
   async getWork(workId: string): Promise<WorkRecord | null> {
-    return this.read((store) => store.works.find((work) => work.id === workId) ?? null);
+    return this.read((store) => {
+      const resolved = resolveWorkId(workId);
+      return store.works.find((work) => work.id === resolved) ?? null;
+    });
   }
 
   async getArtist(artistId: string): Promise<ArtistRecord | null> {
@@ -475,7 +531,10 @@ export class InMemoryProtocolAdapter implements HissekiProtocol {
   }
 
   async reportsFor(workId: string): Promise<ReportRecord[]> {
-    return this.read((store) => store.reports.filter((report) => report.workId === workId));
+    return this.read((store) => {
+      const resolved = resolveWorkId(workId);
+      return store.reports.filter((report) => report.workId === resolved);
+    });
   }
 
   async createSession(artistId: string, demo: boolean): Promise<SessionRecord> {

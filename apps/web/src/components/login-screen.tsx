@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { browserSupportsWebAuthn, startAuthentication, startRegistration } from "@simplewebauthn/browser";
 import { MarkWord } from "@/components/brand";
+import { DEMO_WORK_ID } from "@/lib/protocol/ids";
 import { IconCheck, IconKey } from "@/components/icons";
 
 type Api = { ok: boolean; message?: string; artistId?: string; options?: unknown };
@@ -95,7 +96,7 @@ export function LoginScreen() {
     <div className="hk-page">
       <header className="hk-topbar">
         <MarkWord />
-        <Link href="/w/work_demo_01" className="hk-crumb">
+        <Link href={`/w/${DEMO_WORK_ID}`} className="hk-crumb">
           ¿Jurado, cliente o galería? Verifica una obra →
         </Link>
       </header>

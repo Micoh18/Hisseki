@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { Artwork } from "@/components/artwork";
+import { DEMO_WORK_ID } from "@/lib/protocol/ids";
 import { MarkWord } from "@/components/brand";
 import { ChallengeStamp } from "@/components/stamp";
 
@@ -56,7 +57,7 @@ export default function ComparePage() {
                 <span className="hk-pill">3 hitos</span>
                 <span className="hk-pill">4 días verificados en Stellar</span>
               </div>
-              <Link className="btn btn-ink" href="/w/work_demo_01">Ver línea de tiempo verificada →</Link>
+              <Link className="btn btn-ink" href={`/w/${DEMO_WORK_ID}`}>Ver línea de tiempo verificada →</Link>
             </div>
             <img className="hk-compare-mark" src="/assets/hisseki-logo-mark.svg" alt="" width={48} height={48} />
           </div>

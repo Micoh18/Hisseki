@@ -1,4 +1,5 @@
 import { createHash } from "node:crypto";
+import { canonicalWorkId, DEMO_ARTIST_HANDLE, DEMO_WORK_ID } from "./ids";
 import type { ArtistRecord, StoreData, WorkRecord } from "./types";
 import { NETWORK } from "./types";
 
@@ -7,10 +8,17 @@ import { NETWORK } from "./types";
  * ficha pública y de la estampilla de marca. HK-19C4 conserva el «1»
  * del arte de la estampilla; el emisor en vivo ya no lo genera (D5).
  */
-export const DEMO_WORK_ID = "work_demo_01";
+export { DEMO_WORK_ID };
 export const DEMO_ARTIST_ID = "artist_tucara";
-export const MAREA_WORK_ID = "work_7c21e9";
-export const TINTA_WORK_ID = "work_4f8c2e";
+export const MAREA_WORK_ID = canonicalWorkId(DEMO_ARTIST_HANDLE, "estudio-de-marea-nocturna");
+export const TINTA_WORK_ID = canonicalWorkId(DEMO_ARTIST_HANDLE, "retrato-con-tinta-azul");
+
+const SALT_M1 = "a4c1e0b27d6f8193a5c4e2b18d7096af";
+const SALT_M2 = "b7e2d1c09a8f6473e5b4a1c28d7096fe";
+const SALT_M3 = "c8f3e2d10b9a7584f6c5b2d39e8107af";
+const SALT_MAREA_1 = "d9a4f3e21c0b8695a7d6c3e40f9218b0";
+const SALT_MAREA_2 = "e0b5a4f32d1c9706b8e7d4f510a329c1";
+const SALT_TINTA = "f1c6b5a43e2d0817c9f8e5a621b430d2";
 
 export const DEMO_EXPORT_HASH =
   "9f2c41d0a8e3c4b17e9a2d6f0b8c3e5a7d1f4b6c8e0a2d4f6b8c0e2ab7e41a3c";
@@ -67,6 +75,7 @@ export function buildDemoStore(now = new Date()): StoreData {
     challenges: [
       {
         code: "HK-7F2A",
+        salt: SALT_M1,
         kind: "start",
         ledger: 54829102,
         txHash: tx("hisseki:demo:m1"),
@@ -77,6 +86,7 @@ export function buildDemoStore(now = new Date()): StoreData {
       },
       {
         code: "HK-19C4",
+        salt: SALT_M2,
         kind: "progress",
         ledger: 54847810,
         txHash: tx("hisseki:demo:m2"),
@@ -92,6 +102,7 @@ export function buildDemoStore(now = new Date()): StoreData {
         label: "Boceto / inicio",
         kind: "start",
         challenge: "HK-7F2A",
+        salt: SALT_M1,
         ledger: 54829102,
         txHash: tx("hisseki:demo:m1:anchor"),
         timestamp: m1At,
@@ -103,6 +114,7 @@ export function buildDemoStore(now = new Date()): StoreData {
         label: "Avance de la pieza",
         kind: "progress",
         challenge: "HK-19C4",
+        salt: SALT_M2,
         ledger: 54847810,
         txHash: tx("hisseki:demo:m2:anchor"),
         timestamp: m2At,
@@ -114,6 +126,7 @@ export function buildDemoStore(now = new Date()): StoreData {
         label: "Exportación final",
         kind: "close",
         challenge: "HK-19C4",
+        salt: SALT_M3,
         ledger: 54899412,
         txHash: tx("hisseki:demo:m3:anchor"),
         timestamp: m3At,
@@ -124,7 +137,7 @@ export function buildDemoStore(now = new Date()): StoreData {
     finalExportHash: DEMO_EXPORT_HASH,
     timelapseHash: DEMO_TIMELAPSE_HASH,
     seal: {
-      sealRef: "seal_work_demo_01",
+      sealRef: "seal_tucara_obra-demo-01",
       ledger: 54899412,
       txHash: tx("hisseki:demo:seal"),
       sealedAt: m3At,
@@ -155,6 +168,7 @@ export function buildDemoStore(now = new Date()): StoreData {
     challenges: [
       {
         code: "HK-4K7M",
+        salt: SALT_MAREA_1,
         kind: "start",
         ledger: 54880011,
         txHash: tx("hisseki:marea:m1"),
@@ -165,6 +179,7 @@ export function buildDemoStore(now = new Date()): StoreData {
       },
       {
         code: "HK-P3NQ",
+        salt: SALT_MAREA_2,
         kind: "progress",
         ledger: 54880140,
         txHash: tx("hisseki:marea:m2"),
@@ -180,6 +195,7 @@ export function buildDemoStore(now = new Date()): StoreData {
         label: "Boceto / inicio",
         kind: "start",
         challenge: "HK-4K7M",
+        salt: SALT_MAREA_1,
         ledger: 54880011,
         txHash: tx("hisseki:marea:m1:anchor"),
         timestamp: twoDaysAgo,
@@ -191,6 +207,7 @@ export function buildDemoStore(now = new Date()): StoreData {
         label: "Avance de la pieza",
         kind: "progress",
         challenge: "HK-P3NQ",
+        salt: SALT_MAREA_2,
         ledger: 54880140,
         txHash: tx("hisseki:marea:m2:anchor"),
         timestamp: threeHoursAgo,
@@ -218,6 +235,7 @@ export function buildDemoStore(now = new Date()): StoreData {
     challenges: [
       {
         code: "HK-8R2C",
+        salt: SALT_TINTA,
         kind: "start",
         ledger: 54881002,
         txHash: tx("hisseki:tinta:m1"),
@@ -233,6 +251,7 @@ export function buildDemoStore(now = new Date()): StoreData {
         label: "Boceto / inicio",
         kind: "start",
         challenge: "HK-8R2C",
+        salt: SALT_TINTA,
         ledger: 54881002,
         txHash: tx("hisseki:tinta:m1:anchor"),
         timestamp: tintaStart,
@@ -244,8 +263,9 @@ export function buildDemoStore(now = new Date()): StoreData {
   };
 
   return {
-    version: 1,
+    version: 2,
     ledgerCursor: 54882000,
+    challengeNonce: 1,
     artists: [artist],
     works: [demo, marea, tinta],
     reports: [],

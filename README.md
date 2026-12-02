@@ -17,11 +17,11 @@ Abre [http://localhost:3000](http://localhost:3000).
 | Ruta | Qué es |
 | --- | --- |
 | `/` | Entrada editorial |
-| `/w/work_demo_01` | Ficha pública de la obra demo |
+| `/w/tucara/obra-demo-01` | Ficha pública de la obra demo (`/w/work_demo_01` redirige aquí) |
 | `/compare` | Pantalla partida: imagen generada vs. proceso humano |
 | `/studio/login` | Acceso con Passkey, o sesión demo |
 | `/studio` | Obras del artista |
-| `/studio/work/[id]` | Desafíos, hitos y sello |
+| `/studio/work/artist/slug` | Desafíos, hitos y sello |
 | `/protocol` | SDK y verificador en vivo |
 
 `npm run typecheck` y `npm run build` corren dentro de `apps/web`.
@@ -30,6 +30,6 @@ La sesión demo entra como `@tucara` si dejas el nombre vacío, y muestra la obr
 
 ## Protocolo
 
-`apps/web/src/lib/protocol` expone `openWork`, `issueChallenge`, `recordMilestone`, `sealWork`, `verify` y `sha256Hex`. El adaptador en memoria persiste en `apps/web/.data` (no se versiona) y simula el anclaje en Stellar Testnet. Para usar `@hisseki/sdk`, cambia el provider en `apps/web/src/lib/protocol/index.ts`.
+`apps/web/src/lib/protocol` expone `canonicalWorkId`, `openWork(artist, slug)`, `issueChallenge` (`options.caller`), `recordMilestone` y `sealWork` (`options.artist`), `verify`, `deriveChallengeCode` y `sha256Hex`. El id de una obra es `artist/slug`. Cada desafío lleva un salt de 16 bytes. El adaptador en memoria persiste en `apps/web/.data` (no se versiona). Para usar `@hisseki/sdk`, cambia el provider en `apps/web/src/lib/protocol/index.ts`.
 
 Variables de Passkey: copia `apps/web/.env.example`.
