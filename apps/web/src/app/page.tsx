@@ -41,13 +41,13 @@ export default function HomePage() {
             <div className="hk-frame">
               <Artwork variant="day" stage={3} />
               <div className="hk-frame-stamp">
-                <ChallengeStamp code="HK-19C4" ledger={54847810} />
+                <ChallengeStamp code="HK-19C4" />
               </div>
             </div>
             <p className="hk-kicker" style={{ marginTop: 14 }}>Obra demo · {DEMO_WORK_ID}</p>
-            <h2>3 hitos · 4 días · 3 ledgers</h2>
+            <h2>3 hitos · 4 días de proceso</h2>
             <p className="hk-lede" style={{ marginBottom: 12 }}>
-              Ilustración digital de Tucara, anclada en Stellar Testnet. La ficha pública no pide cuenta.
+              Ilustración digital de Tucara. La ficha pública no pide cuenta. El anclaje en Testnet espera el Contract ID.
             </p>
             <Link className="btn btn-ghost" href={`/w/${DEMO_WORK_ID}`}>Abrir la ficha verificada</Link>
           </article>

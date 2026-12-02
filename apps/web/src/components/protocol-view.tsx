@@ -4,32 +4,39 @@ import Link from "next/link";
 import { useState } from "react";
 import { MarkWord } from "@/components/brand";
 import { IconCopy } from "@/components/icons";
+import {
+  TESTNET_ADMIN,
+  TESTNET_CHALLENGE_TTL_SECS,
+  TESTNET_CONTRACT_EXPLORER,
+  TESTNET_CONTRACT_ID,
+  TESTNET_MIN_MILESTONE_INTERVAL_SECS,
+} from "@/lib/protocol/testnet";
 
 const SNIPPETS: { name: string; summary: string; code: string }[] = [
   {
-    name: "openWork(artist, slug)",
-    summary: "El slug es local. El workId guardado es canónico: artist/slug. Nadie ocupa el id de otro.",
-    code: "const workId = canonicalWorkId(artist, slug)\n// \"tucara/obra-demo-01\"\n\nconst opened = await hisseki.openWork(artist, slug, {\n  medium: 'Ilustración digital',\n})",
+    name: "canonicalWorkId + openWork",
+    summary: "El slug es local. El id on-chain es G…/slug. La URL amigable tucara/slug es un alias.",
+    code: "const workId = canonicalWorkId(artist, slug)\n// artist es la dirección G…\n// workId = \"G…/obra-demo-01\"\n\nconst opened = await hisseki.openWork(artist, {\n  workId: slug,\n  medium: 'digital',\n})",
   },
   {
     name: "issueChallenge()",
-    summary: "Emite un HK-XXXX con un salt de 16 bytes. options.caller es quien crea la obra.",
-    code: "const issued = await hisseki.issueChallenge(workId, {\n  caller: artist,\n})\n// issued.challenge  →  HK-XXXX\n// issued.salt       →  32 hex",
+    summary: "Emite un HK-XXXX con un salt de 16 bytes. Si el envío on-chain falla, el error llega a la interfaz: no hay código simulado de respaldo.",
+    code: "const issued = await hisseki.issueChallenge(workId, {\n  caller: artist,\n})\n// issued.challenge.code  →  HK-XXXX\n// issued.challenge.salt  →  32 hex\n// issued.challenge.challengeId  →  u64",
   },
   {
     name: "recordMilestone()",
-    summary: "Ancla el hito y copia el salt del desafío. options.artist es obligatorio.",
-    code: "await hisseki.recordMilestone(\n  workId,\n  issued.challenge,\n  [canvasHash],\n  'Boceto / inicio',\n  { artist },\n)",
+    summary: "Ancla el hito con el challengeId y copia el salt. options.artist es obligatorio.",
+    code: "await hisseki.recordMilestone(\n  workId,\n  issued.challenge.challengeId,\n  [canvasHash],\n  'Boceto / inicio',\n  { artist },\n)",
   },
   {
     name: "sealWork()",
-    summary: "Sella con la huella de la exportación. options.artist es obligatorio. Puede llevar un desafío de cierre.",
-    code: "const sealRef = await hisseki.sealWork(\n  workId,\n  exportHash,\n  timelapseHash,\n  { artist },\n)",
+    summary: "El sello consume el desafío de cierre. challengeId va en segundo lugar. El relayer paga el fee.",
+    code: "const sealed = await hisseki.sealWork(\n  workId,\n  issued.challenge.challengeId,\n  exportHash,\n  timelapseHash,\n  { artist },\n)\n// sealed.seal.challengeId\n// sealed.seal.challengeCode\n// sealed.seal.challengeSalt\n// sealed.seal.challengeIssuedLedger\n// sealed.seal.challengeIssuedAt",
   },
   {
     name: "verify()",
-    summary: "Línea de tiempo pública. Recibe el id canónico. work_demo_01 sigue como alias.",
-    code: "const timeline = await hisseki.verify(\n  'tucara/obra-demo-01',\n)",
+    summary: "Lectura pública del id canónico. tucara/obra-demo-01 y work_demo_01 son alias de la demo.",
+    code: "const timeline = await hisseki.verify(workId)\n// sin Contract ID: Demo local,\n// sin enlace a stellar.expert",
   },
   {
     name: "deriveChallengeCode()",
@@ -40,8 +47,8 @@ const SNIPPETS: { name: string; summary: string; code: string }[] = [
 
 const MANIFEST = `{
   "protocol": "hisseki/v0",
-  "work_id": "tucara/obra-demo-01",
-  "alias": "work_demo_01",
+  "work_id": "G…/obra-demo-01",
+  "alias": "tucara/obra-demo-01",
   "status": "sealed",
   "network": "stellar-testnet"
 }`;
@@ -112,6 +119,11 @@ export function ProtocolView() {
         </div>
         <p className="mono" style={{ color: "var(--color-text-muted)", fontSize: 12, marginTop: 0 }}>
           SDK TypeScript · @hisseki/sdk
+        </p>
+        <p className="intro" style={{ marginTop: 8 }}>
+          Contrato en Stellar Testnet:{" "}
+          <a href={TESTNET_CONTRACT_EXPLORER} target="_blank" rel="noreferrer">{TESTNET_CONTRACT_ID}</a>
+          . Admin {TESTNET_ADMIN}. challenge_ttl_secs={TESTNET_CHALLENGE_TTL_SECS}, min_milestone_interval_secs={TESTNET_MIN_MILESTONE_INTERVAL_SECS}.
         </p>
 
         <h2 style={{ fontSize: 14, letterSpacing: "0.12em", textTransform: "uppercase", color: "var(--color-text-muted)" }}>

@@ -7,8 +7,8 @@ import { MarkWord } from "@/components/brand";
 import { IconCheck, IconCopy, IconDownload, IconKey, IconUpload } from "@/components/icons";
 import { ChallengeStamp, downloadStampPng } from "@/components/stamp";
 import { sha256HexFile } from "@/lib/client/sha256";
-import { dayWord, ledgerUrl, spanDaysInclusive } from "@/lib/protocol/stellar";
-import type { ChallengeKind, IssuedChallenge, WorkRecord } from "@/lib/protocol/types";
+import { dayWord, spanDaysInclusive } from "@/lib/protocol/stellar";
+import { DEMO_ANCHOR_LABEL, type ChallengeKind, type IssuedChallenge, type TransportMode, type WorkRecord } from "@/lib/protocol/types";
 
 const STEPS = [
   { id: 0, kicker: "Paso 1", title: "Inicio / Boceto", kind: "start" as ChallengeKind, label: "Boceto / inicio" },
@@ -48,10 +48,12 @@ export function WorkStudio({
   initial,
   demo,
   reportCount,
+  mode = "demo",
 }: {
   initial: WorkRecord;
   demo: boolean;
   reportCount: number;
+  mode?: TransportMode;
 }) {
   const [work, setWork] = useState(initial);
   const suggested = work.status === "Sealed" ? 2 : Math.min(work.milestones.length, 2);
@@ -83,12 +85,18 @@ export function WorkStudio({
       : active && active.kind === current.kind
         ? {
             challenge: active.code,
+            challengeId: active.challengeId,
             kind: active.kind,
-            ledgerRef: { ledger: active.ledger, txHash: active.txHash, at: active.issuedAt },
+            salt: active.salt,
             expiresAt: active.expiresAt,
             windowSeconds: active.windowSeconds,
             reused: true,
-            salt: active.salt,
+            isOnChain: mode === "testnet" && typeof active.ledger === "number" && Boolean(active.txHash),
+            anchorLabel: mode === "testnet" ? "Stellar Testnet" : DEMO_ANCHOR_LABEL,
+            ledgerRef:
+              mode === "testnet" && active.ledger && active.txHash
+                ? { ledger: active.ledger, txHash: active.txHash, at: active.issuedAt }
+                : undefined,
           }
         : null;
 
@@ -159,13 +167,18 @@ export function WorkStudio({
 
   async function seal() {
     if (!exportFile) return;
+    const closing = shown && shown.kind === "close" && !expired ? shown : undefined;
+    if (!closing?.challengeId) {
+      setError("Emite el desafío de cierre antes de sellar. El sello lo exige.");
+      return;
+    }
     setBusy(true);
     setError(null);
-    const closing = shown && shown.kind === "close" && !expired ? shown.challenge : undefined;
     const body = await post<{ work?: WorkRecord }>(`/api/works/${work.id}/seal`, {
       exportHash: exportFile.hash,
       timelapseHash: timelapse?.hash,
-      closingChallenge: closing,
+      challengeId: closing.challengeId,
+      closingChallenge: closing.challenge,
     });
     setBusy(false);
     if (!body.ok || !body.work) {
@@ -205,6 +218,10 @@ export function WorkStudio({
           </div>
           <div style={{ textAlign: "right" }}>
             <p className="mono" style={{ margin: 0, color: "var(--color-text-muted)", fontSize: 12 }}>{work.id}</p>
+            <p className="mono" style={{ margin: 0, color: "var(--color-text-muted)", fontSize: 11 }}>{work.chainId}</p>
+            <p className="mono" style={{ margin: "4px 0 0", color: "var(--color-text-muted)", fontSize: 11 }}>
+              {mode === "testnet" ? "Stellar Testnet" : DEMO_ANCHOR_LABEL}
+            </p>
             <span className={`hk-pill ${sealed ? "hk-pill-sealed" : "hk-pill-muted"}`}>
               {sealed ? "Sellada" : `En proceso · ${STEPS[Math.min(work.milestones.length, 2)].title}`}
             </span>
@@ -295,7 +312,7 @@ export function WorkStudio({
                       <div>
                         <p className="code mono">{shown.challenge}</p>
                         <p className="mono" style={{ margin: "4px 0", color: "var(--color-text-secondary)", fontSize: 12 }}>
-                          Ledger #{shown.ledgerRef.ledger}
+                          {shown.ledgerRef ? `Ledger #${shown.ledgerRef.ledger}` : shown.anchorLabel}
                         </p>
                         <p className="mono" style={{ margin: "0 0 4px", color: "var(--color-text-muted)", fontSize: 11, wordBreak: "break-all" }}>
                           salt {shown.salt}
@@ -310,7 +327,7 @@ export function WorkStudio({
                           <button
                             className="btn btn-ghost"
                             type="button"
-                            onClick={() => downloadStampPng(shown.challenge, shown.ledgerRef.ledger)}
+                            onClick={() => downloadStampPng(shown.challenge, shown.ledgerRef?.ledger)}
                           >
                             <IconDownload /> Descargar estampilla PNG
                           </button>
@@ -323,10 +340,8 @@ export function WorkStudio({
                         </p>
                       </div>
                       <div>
-                        <ChallengeStamp code={shown.challenge} ledger={shown.ledgerRef.ledger} />
-                        <a className="hk-ledger-link mono" href={ledgerUrl(shown.ledgerRef.ledger)} target="_blank" rel="noreferrer">
-                          Vista previa · PNG transparente
-                        </a>
+                        <ChallengeStamp code={shown.challenge} ledger={shown.ledgerRef?.ledger} />
+                        <span className="hk-ledger-link mono">Vista previa · PNG transparente</span>
                       </div>
                     </div>
                   )}
@@ -372,7 +387,9 @@ export function WorkStudio({
                 <p className="hk-kicker">Vista previa · paso 3</p>
                 <h2>Cierre y Sello</h2>
                 <p className="lead">
-                  {step < 2 ? "Se habilita después de registrar el avance." : "Exporta la obra y, si quieres, el timelapse completo."}
+                  {step < 2
+                    ? "Se habilita después de registrar el avance."
+                    : "Exporta la obra y emite el desafío de cierre. El sello lo consume."}
                 </p>
                 <FileDrop
                   label="Exportación final"
@@ -407,12 +424,21 @@ export function WorkStudio({
                 <button
                   className="btn btn-vermilion"
                   type="button"
-                  disabled={step < 2 || busy || !exportFile || work.milestones.length < 1}
+                  disabled={
+                    step < 2 ||
+                    busy ||
+                    !exportFile ||
+                    work.milestones.length < 1 ||
+                    !(shown && shown.kind === "close" && !expired && shown.challengeId)
+                  }
                   onClick={seal}
                 >
                   <IconCheck /> {busy ? "Sellando…" : "Sellar obra con Hisseki"}
                 </button>
                 {step < 2 && <p className="hk-login-note">Primero registra inicio y avance. El sello pide al menos un hito previo.</p>}
+                {step >= 2 && !(shown && shown.kind === "close" && !expired && shown.challengeId) && (
+                  <p className="hk-login-note">Emite el desafío de cierre. Sin ese challengeId el sello no se envía.</p>
+                )}
               </aside>
             </div>
           </>

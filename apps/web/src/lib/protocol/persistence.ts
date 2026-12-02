@@ -10,12 +10,7 @@ const DATA_FILE = path.join(DATA_DIR, "hisseki-store.json");
 function isStore(value: unknown): value is StoreData {
   if (!value || typeof value !== "object") return false;
   const record = value as StoreData;
-  return (
-    record.version === 2 &&
-    typeof record.challengeNonce === "number" &&
-    Array.isArray(record.works) &&
-    Array.isArray(record.artists)
-  );
+  return record.version === 4 && Array.isArray(record.works) && Array.isArray(record.artists);
 }
 
 export function loadStore(): StoreData {

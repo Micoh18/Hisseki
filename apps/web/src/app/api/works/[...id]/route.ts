@@ -1,7 +1,6 @@
 import { currentArtist } from "@/lib/auth/session";
 import { fail, json, readBody } from "@/lib/http";
 import { getProtocol } from "@/lib/protocol";
-import { canonicalWorkId } from "@/lib/protocol/ids";
 import type { ChallengeKind } from "@/lib/protocol/types";
 
 export const dynamic = "force-dynamic";
@@ -18,7 +17,7 @@ async function owned(parts: string[]) {
   if (action && action !== "challenge" && action !== "milestone" && action !== "seal") {
     return { response: json({ ok: false, message: "No encontramos esta obra." }, 404) };
   }
-  const id = canonicalWorkId(parts[0]!, parts[1]!);
+  const id = parts.slice(0, 2).map(decodeURIComponent).join("/");
   const protocol = getProtocol();
   const work = await protocol.getWork(id);
   if (!work || work.artistId !== artist.id) {
@@ -79,10 +78,12 @@ export async function POST(request: Request, context: Parts) {
       const body = await readBody<{
         exportHash?: string;
         timelapseHash?: string;
+        challengeId?: string;
         closingChallenge?: string;
       }>(request);
       const sealed = await protocol.sealWork(id, body.exportHash ?? "", body.timelapseHash || undefined, {
         artist: artist.handle,
+        challengeId: body.challengeId ?? "",
         closingChallenge: body.closingChallenge || undefined,
       });
       const updated = await protocol.getWork(id);

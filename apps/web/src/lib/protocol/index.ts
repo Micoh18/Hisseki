@@ -2,20 +2,18 @@ import "server-only";
 import { InMemoryProtocolAdapter } from "./memory";
 
 /**
- * Punto único de enchufe del protocolo.
+ * La UI habla con este adaptador. El protocolo sale de `@hisseki/sdk`:
  *
- * Hoy resuelve al adaptador en memoria (Stellar Testnet simulado,
- * persistido en el servidor, obra demo `tucara/obra-demo-01` precargada).
- * `/w/work_demo_01` sigue resolviendo esa misma obra.
+ * - Por defecto, el contrato publicado en Testnet y
+ *   `OpenZeppelinRelayerAdapter` si hay `CHANNELS_API_KEY`.
+ * - Con `NEXT_PUBLIC_HISSEKI_CONTRACT_ID` vacío, `InMemoryMockTransport`.
+ *   En ese modo no hay txHash ni ledger que se puedan abrir en stellar.expert.
+ * - `sealWork` exige el challengeId de cierre. El adaptador en
+ *   `sdk-forward.ts` llama la firma del PR #3 cuando el SDK ya la trae.
  *
- * Cuando `@hisseki/sdk` esté en el monorepo, este archivo es el único
- * que cambia. Las firmas ya coinciden con el cliente:
- *
- *   openWork(artist, slug, options?)
- *   issueChallenge(workId, { caller })
- *   recordMilestone(workId, challenge, hashes, label, { artist })
- *   sealWork(workId, exportHash, timelapseHash, { artist })
- *   verify(workId)   // workId = canonicalWorkId(artist, slug)
+ * El id on-chain es `canonicalWorkId(dirección G…, slug)`.
+ * `/w/tucara/obra-demo-01`, `/w/@tucara/obra-demo-01` y `/w/work_demo_01`
+ * resuelven a esa obra.
  */
 const globalForProtocol = globalThis as unknown as {
   __hissekiProtocol?: InMemoryProtocolAdapter;
@@ -32,6 +30,4 @@ export const protocol = getProtocol();
 
 export type { HissekiProtocol, Timeline, WorkRecord, ArtistRecord } from "./types";
 export { ProtocolError, isProtocolError } from "./errors";
-export { sha256Hex } from "./sha256";
-export { canonicalWorkId, DEMO_WORK_ID, DEMO_WORK_ALIAS, resolveWorkId } from "./ids";
-export { deriveChallengeCode } from "./challenge-code";
+export { DEMO_WORK_ID, DEMO_WORK_ALIAS } from "./ids";

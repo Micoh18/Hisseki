@@ -43,7 +43,7 @@ export default function ComparePage() {
               Reemplazar con la exportación final (PNG/JPG)
             </div>
             <div className="hk-frame-stamp">
-              <ChallengeStamp code="HK-19C4" ledger={54899412} />
+              <ChallengeStamp code="HK-19C4" />
             </div>
           </div>
           <div style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-end", gap: 12 }}>
@@ -55,7 +55,7 @@ export default function ComparePage() {
                   <img src="/assets/hisseki-logo-mark.svg" alt="" width={14} height={14} /> Hisseki Sealed
                 </span>
                 <span className="hk-pill">3 hitos</span>
-                <span className="hk-pill">4 días verificados en Stellar</span>
+                <span className="hk-pill">Demo local · pendiente de Testnet</span>
               </div>
               <Link className="btn btn-ink" href={`/w/${DEMO_WORK_ID}`}>Ver línea de tiempo verificada →</Link>
             </div>

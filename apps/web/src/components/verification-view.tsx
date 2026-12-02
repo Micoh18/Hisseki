@@ -8,9 +8,8 @@ import { IconCheck, IconExternal, IconImage, IconPlay, IconQr } from "@/componen
 import { ReportModal, ShareModal } from "@/components/modals";
 import { ChallengeStamp } from "@/components/stamp";
 import { TimelapsePlayer } from "@/components/timelapse-player";
-import { isDemoWork } from "@/lib/protocol/ids";
 import type { Timeline } from "@/lib/protocol/types";
-import { dayWord, formatClt, hitoWord, ledgerUrl, shortHash, txUrl } from "@/lib/protocol/stellar";
+import { dayWord, formatClt, hitoWord, shortHash } from "@/lib/protocol/stellar";
 
 export function VerificationView({ timeline }: { timeline: Timeline }) {
   const [mode, setMode] = useState<"final" | "timelapse">("final");
@@ -47,7 +46,6 @@ export function VerificationView({ timeline }: { timeline: Timeline }) {
   const variant = timeline.preview === "night" ? "night" : timeline.preview === "sketch" ? "sketch" : "day";
   const sealed = timeline.status === "Sealed";
   const url = `${origin}/w/${timeline.workId}`;
-  const audit = timeline.seal ? txUrl(timeline.seal.txHash) : ledgerUrl(timeline.milestones.at(-1)?.ledger ?? 0);
 
   async function copy(value: string, key: string) {
     await navigator.clipboard.writeText(value);
@@ -67,9 +65,7 @@ export function VerificationView({ timeline }: { timeline: Timeline }) {
             <span className="hk-pill hk-pill-muted">En proceso</span>
           )}
           <span className="hk-sep hk-verified-desktop" />
-          <a className="hk-pill hk-pill-verified hk-verified-desktop" href={audit} target="_blank" rel="noreferrer">
-            <IconCheck /> Verified on Stellar <IconExternal />
-          </a>
+          <AnchorPill timeline={timeline} className="hk-verified-desktop" />
           <button className="btn btn-ghost" type="button" onClick={() => setShare(true)}>
             <IconQr /> <span className="hk-share-label">QR / Compartir</span>
           </button>
@@ -100,7 +96,7 @@ export function VerificationView({ timeline }: { timeline: Timeline }) {
             </div>
             <div className="hk-frame">
               <Artwork variant={variant} stage={stage} />
-              {isDemoWork(timeline.workId) && (
+              {(timeline.demoFixture || timeline.workId.endsWith("/obra-demo-01") || timeline.workId === "tucara/obra-demo-01") && (
                 <div className="hk-placeholder-note">
                   <strong>Placeholder · Ilustración digital real de Tucara</strong>
                   Reemplazar con la exportación final (PNG/JPG)
@@ -108,7 +104,7 @@ export function VerificationView({ timeline }: { timeline: Timeline }) {
               )}
               {stampMilestone && (mode === "final" || stage > 0) && (
                 <div className={`hk-frame-stamp ${highlight && mode === "final" ? "is-hot" : ""}`}>
-                  <ChallengeStamp code={stampMilestone.challenge} ledger={stampMilestone.ledger} />
+                  <ChallengeStamp code={stampMilestone.challenge} ledger={timeline.isOnChain ? stampMilestone.ledger : undefined} />
                 </div>
               )}
             </div>
@@ -156,14 +152,12 @@ export function VerificationView({ timeline }: { timeline: Timeline }) {
                 <span>de proceso</span>
               </div>
               <div className="hk-metric">
-                <strong>{timeline.process.ledgerCount} ledgers</strong>
-                <span>en Stellar</span>
+                <strong>{timeline.isOnChain ? `${timeline.process.ledgerCount} ledgers` : "Demo local"}</strong>
+                <span>{timeline.isOnChain ? "en Stellar" : "sin anclaje aún"}</span>
               </div>
             </div>
 
-            <a className="hk-pill hk-pill-verified" href={audit} target="_blank" rel="noreferrer" style={{ alignSelf: "flex-start" }}>
-              <IconCheck /> Verified on Stellar <IconExternal />
-            </a>
+            <AnchorPill timeline={timeline} />
 
             <div>
               <p className="hk-kicker">Línea de tiempo verificada</p>
@@ -206,14 +200,20 @@ export function VerificationView({ timeline }: { timeline: Timeline }) {
                             <em>DESAFÍO</em>
                             <b className="mono">{milestone.challenge}</b>
                           </div>
-                          <a className="hk-ledger-link mono" href={ledgerUrl(milestone.ledger)} target="_blank" rel="noreferrer">
-                            Ledger #{milestone.ledger} <IconExternal />
-                          </a>
-                          <div>
-                            <a className="hk-ledger-link mono" href={txUrl(milestone.txHash)} target="_blank" rel="noreferrer">
-                              tx {shortHash(milestone.txHash, 8, 6)}
+                          {milestone.ledgerUrl && milestone.ledger !== undefined ? (
+                            <a className="hk-ledger-link mono" href={milestone.ledgerUrl} target="_blank" rel="noreferrer">
+                              Ledger #{milestone.ledger} <IconExternal />
                             </a>
-                          </div>
+                          ) : (
+                            <span className="hk-ledger-link mono">{timeline.anchorLabel}</span>
+                          )}
+                          {milestone.txUrl && milestone.txHash && (
+                            <div>
+                              <a className="hk-ledger-link mono" href={milestone.txUrl} target="_blank" rel="noreferrer">
+                                tx {shortHash(milestone.txHash, 8, 6)}
+                              </a>
+                            </div>
+                          )}
                         </div>
                       </div>
                       {(milestone.kind === "close" || (sealed && index === timeline.milestones.length - 1)) && (
@@ -250,7 +250,14 @@ export function VerificationView({ timeline }: { timeline: Timeline }) {
             <div className="hk-sealbox">
               <div>
                 <h3>Sello Hisseki · verificable sin cuenta ni wallet</h3>
-                <p>La línea de tiempo es pública. El detalle técnico está en Stellar Testnet.</p>
+                <p>La línea de tiempo es pública. {timeline.anchorLabel}.</p>
+                {timeline.seal?.challengeCode && (
+                  <p className="mono" style={{ fontSize: 12 }}>
+                    Cierre {timeline.seal.challengeCode}
+                    {timeline.seal.challengeSalt ? ` · salt ${timeline.seal.challengeSalt}` : ""}
+                    {timeline.isOnChain && timeline.seal.challengeId ? ` · challenge ${timeline.seal.challengeId}` : ""}
+                  </p>
+                )}
                 <button className="btn btn-ghost" type="button" onClick={() => copy(url, "url")}>
                   {copied === "url" ? "Enlace copiado" : "Copiar enlace de verificación"}
                 </button>
@@ -259,7 +266,11 @@ export function VerificationView({ timeline }: { timeline: Timeline }) {
             </div>
 
             <div className="hk-mobile-actions">
-              <a className="btn btn-ink" href={audit} target="_blank" rel="noreferrer">Ver en Stellar Explorer</a>
+              {timeline.auditUrl ? (
+                <a className="btn btn-ink" href={timeline.auditUrl} target="_blank" rel="noreferrer">Ver en Stellar Expert</a>
+              ) : (
+                <span className="btn btn-ghost">{timeline.anchorLabel}</span>
+              )}
               <button className="btn btn-ghost" type="button" onClick={() => copy(url, "url")}>
                 {copied === "url" ? "Enlace copiado" : "Copiar enlace de verificación"}
               </button>
@@ -267,7 +278,7 @@ export function VerificationView({ timeline }: { timeline: Timeline }) {
 
             <div className="hk-fine">
               <span className="hk-pill hk-pill-sealed"><img src="/assets/hisseki-logo-mark.svg" alt="" width={12} height={12} /> Sealed by Hisseki</span>
-              <span>Anclado en Stellar Testnet · protocolo hisseki/v0</span>
+              <span>{timeline.anchorLabel} · protocolo hisseki/v0</span>
               <button className="hk-report-link" type="button" onClick={() => setReport(true)}>Reportar esta obra</button>
               <Link href="/protocol">Protocolo</Link>
             </div>
@@ -278,6 +289,17 @@ export function VerificationView({ timeline }: { timeline: Timeline }) {
       {report && <ReportModal workId={timeline.workId} onClose={() => setReport(false)} />}
     </div>
   );
+}
+
+function AnchorPill({ timeline, className }: { timeline: Timeline; className?: string }) {
+  if (timeline.isOnChain && timeline.auditUrl) {
+    return (
+      <a className={`hk-pill hk-pill-verified ${className ?? ""}`} href={timeline.auditUrl} target="_blank" rel="noreferrer">
+        <IconCheck /> Verified on Stellar <IconExternal />
+      </a>
+    );
+  }
+  return <span className={`hk-pill hk-pill-muted ${className ?? ""}`}>{timeline.anchorLabel}</span>;
 }
 
 function stampForStage(timeline: Timeline, stage: 0 | 1 | 2 | 3) {

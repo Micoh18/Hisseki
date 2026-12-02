@@ -16,6 +16,10 @@
 export const PROTOCOL_ID = "hisseki/v0" as const;
 export const DEFAULT_CHALLENGE_WINDOW_SECONDS = 1800;
 export const NETWORK = "stellar-testnet" as const;
+export const DEMO_ANCHOR_LABEL = "Demo local · pendiente de anclaje en Testnet";
+export const TESTNET_ANCHOR_LABEL = "Stellar Testnet";
+
+export type TransportMode = "demo" | "testnet";
 
 export type WorkStatus = "InProcess" | "Sealed";
 export type ChallengeKind = "start" | "progress" | "close";
@@ -51,11 +55,14 @@ export type TxRef = {
 
 export type ChallengeRecord = {
   code: string;
+  /** Id numérico del SDK (`challengeId`). */
+  challengeId?: string;
   kind: ChallengeKind;
   /** 32 hex = 16 bytes. Publicado para recomputar el código. */
   salt: string;
-  ledger: number;
-  txHash: string;
+  /** Solo cuando la transacción está confirmada en Testnet. */
+  ledger?: number;
+  txHash?: string;
   issuedAt: string;
   expiresAt: string;
   windowSeconds: number;
@@ -69,16 +76,22 @@ export type MilestoneRecord = {
   challenge: string;
   /** Copia del salt del desafío consumido. 32 hex. */
   salt: string;
-  ledger: number;
-  txHash: string;
+  /** Solo con anclaje real confirmado. */
+  ledger?: number;
+  txHash?: string;
   timestamp: string;
   evidenceHashes: string[];
   fileName?: string;
 };
 
 export type WorkRecord = {
+  /** Id amigable `handle/slug`, el que va en `/w/tucara/obra-demo-01`. */
   id: string;
+  /** Id canónico on-chain `G…/slug`. */
+  chainId: string;
   artistId: string;
+  /** Obra de la ficha de marca. No se reescribe con el mock. */
+  demoFixture?: boolean;
   title: string | null;
   medium: string;
   status: WorkStatus;
@@ -91,10 +104,16 @@ export type WorkRecord = {
   timelapseHash?: string;
   seal?: {
     sealRef: string;
-    ledger: number;
-    txHash: string;
+    ledger?: number;
+    txHash?: string;
     sealedAt: string;
     closingChallenge?: string;
+    /** Campos del SealRecord nuevo. El SDK de main todavía no los trae. */
+    challengeId?: string;
+    challengeCode?: string;
+    challengeSalt?: string;
+    challengeIssuedLedger?: number;
+    challengeIssuedAt?: string;
   };
   moderation: {
     status: ModerationStatus;
@@ -146,10 +165,7 @@ export type PendingChallenge = {
 };
 
 export type StoreData = {
-  version: 2;
-  ledgerCursor: number;
-  /** Nonce monótono mezclado en la preimagen de cada código nuevo. */
-  challengeNonce: number;
+  version: 4;
   artists: ArtistRecord[];
   works: WorkRecord[];
   reports: ReportRecord[];
@@ -160,13 +176,17 @@ export type StoreData = {
 
 export type IssuedChallenge = {
   challenge: string;
+  challengeId?: string;
   kind: ChallengeKind;
   /** 32 caracteres hex. */
   salt: string;
-  ledgerRef: TxRef;
   expiresAt: string;
   windowSeconds: number;
   reused: boolean;
+  isOnChain: boolean;
+  anchorLabel: string;
+  /** Presente solo si la emisión quedó confirmada en Testnet. */
+  ledgerRef?: TxRef;
 };
 
 export type TimelineMilestone = {
@@ -175,8 +195,10 @@ export type TimelineMilestone = {
   kind: ChallengeKind;
   challenge: string;
   salt: string;
-  ledger: number;
-  txHash: string;
+  ledger?: number;
+  txHash?: string;
+  ledgerUrl?: string;
+  txUrl?: string;
   timestamp: string;
   evidenceHashes: string[];
   elapsedFromPrevious?: string;
@@ -184,7 +206,14 @@ export type TimelineMilestone = {
 
 export type Timeline = {
   protocol: typeof PROTOCOL_ID;
+  /** Id con el que se abre la ficha. Puede ser el alias amigable. */
   workId: string;
+  chainId: string;
+  isOnChain: boolean;
+  demoFixture?: boolean;
+  anchorLabel: string;
+  /** Enlace a stellar.expert solo con ledger o tx real confirmado. */
+  auditUrl?: string;
   status: WorkStatus;
   network: typeof NETWORK;
   title: string | null;
@@ -208,7 +237,8 @@ export type Timeline = {
 export interface HissekiProtocol {
   /**
    * `artist` es el handle (o la dirección) y `slug` es local.
-   * El `workId` devuelto es `canonicalWorkId(artist, slug)`.
+   * El `workId` devuelto es el alias `handle/slug`.
+   * En cadena el id es `canonicalWorkId(dirección G…, slug)`.
    */
   openWork(
     artist: string,
@@ -232,16 +262,15 @@ export interface HissekiProtocol {
   ): Promise<{ milestoneId: string; txRef: TxRef }>;
 
   /**
-   * `options.artist` es obligatorio.
-   * D1: si llega `closingChallenge`, se valida (vigente, de un solo uso,
-   * perteneciente a la obra) y se ancla como hito de cierre.
+   * `options.artist` y `options.challengeId` son obligatorios.
+   * El desafío de cierre tiene que estar vigente, sin usar y ser de esta obra.
    * Siempre exige al menos un hito previo.
    */
   sealWork(
     workId: string,
     exportHash: string,
     timelapseHash: string | undefined,
-    options: { artist: string; closingChallenge?: string },
+    options: { artist: string; challengeId: string; closingChallenge?: string },
   ): Promise<{ sealRef: string; txRef: TxRef }>;
 
   /** Público. Sin wallet y sin sesión. */

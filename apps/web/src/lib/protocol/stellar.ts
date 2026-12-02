@@ -1,11 +1,3 @@
-export function ledgerUrl(ledger: number): string {
-  return `https://stellar.expert/explorer/testnet/ledger/${ledger}`;
-}
-
-export function txUrl(txHash: string): string {
-  return `https://stellar.expert/explorer/testnet/tx/${txHash}`;
-}
-
 export function shortHash(hash: string, head = 12, tail = 8): string {
   if (hash.length <= head + tail + 1) return hash;
   return `${hash.slice(0, head)}…${hash.slice(-tail)}`;

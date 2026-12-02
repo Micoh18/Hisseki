@@ -7,7 +7,7 @@ import { Artwork, type ArtworkVariant } from "@/components/artwork";
 import { MarkWord } from "@/components/brand";
 import { IconLink, IconQr } from "@/components/icons";
 import { ShareModal } from "@/components/modals";
-import type { WorkRecord } from "@/lib/protocol/types";
+import { DEMO_ANCHOR_LABEL, type TransportMode, type WorkRecord } from "@/lib/protocol/types";
 import { dayWord, hitoWord, relativeFromNow, spanDaysInclusive } from "@/lib/protocol/stellar";
 
 type Filter = "all" | "open" | "sealed";
@@ -53,11 +53,13 @@ export function StudioBoard({
   demo,
   works,
   now,
+  mode = "demo",
 }: {
   artist: { displayName: string; handle: string };
   demo: boolean;
   works: WorkRecord[];
   now: number;
+  mode?: TransportMode;
 }) {
   const router = useRouter();
   const [filter, setFilter] = useState<Filter>("all");
@@ -135,6 +137,9 @@ export function StudioBoard({
             <h1>Mis obras</h1>
             <p>
               {works.length} {works.length === 1 ? "obra" : "obras"} · {sealedCount} {sealedCount === 1 ? "sellada" : "selladas"} · {openCount} en proceso
+            </p>
+            <p className="mono" style={{ color: "var(--color-text-muted)", fontSize: 12 }}>
+              {mode === "testnet" ? "Stellar Testnet · OpenZeppelin Channels" : DEMO_ANCHOR_LABEL}
             </p>
           </div>
           <div className="hk-filters">

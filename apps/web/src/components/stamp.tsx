@@ -19,7 +19,7 @@ export function ChallengeStamp({ code, ledger }: Props) {
   );
 }
 
-export async function downloadStampPng(code: string, ledger: number): Promise<void> {
+export async function downloadStampPng(code: string, ledger?: number): Promise<void> {
   const canvas = document.createElement("canvas");
   const scale = 2;
   const width = 640;
@@ -59,7 +59,7 @@ export async function downloadStampPng(code: string, ledger: number): Promise<vo
   ctx.fillText(code, 176, 86);
   ctx.fillStyle = "#5e5d58";
   ctx.font = `500 18px ${mono}`;
-  ctx.fillText(`LEDGER #${ledger}`, 176, 118);
+  ctx.fillText(typeof ledger === "number" ? `LEDGER #${ledger}` : "DEMO LOCAL", 176, 118);
   ctx.fillStyle = "#8c8a82";
   ctx.font = `500 13px ${mono}`;
   ctx.fillText("PROOF OF HUMAN PROCESS  ·  HISSEKI.APP", 176, 146);

@@ -1,57 +1,16 @@
-import { ProtocolError } from "./errors";
-
-/** Tope del slug local. El id guardado es `artist/slug`. */
-export const MAX_SLUG_BYTES = 64;
-export const MAX_CANONICAL_WORK_ID_BYTES = 128;
+/**
+ * Alias públicos. El id canónico on-chain lo arma `@hisseki/sdk`
+ * (`canonicalWorkId(dirección G…, slug)`) en el servidor.
+ * Este módulo no importa el SDK: lo usan componentes de cliente.
+ */
 
 export const DEMO_ARTIST_HANDLE = "tucara";
 export const DEMO_SLUG = "obra-demo-01";
-/** Enlace viejo de la demo. Sigue resolviendo a la obra canónica. */
+/** Enlace corto histórico. Redirige y verifica la misma obra demo. */
 export const DEMO_WORK_ALIAS = "work_demo_01";
+/** URL amigable. No es el id on-chain. */
+export const DEMO_WORK_ID = `${DEMO_ARTIST_HANDLE}/${DEMO_SLUG}`;
 
-export function utf8ByteLength(value: string): number {
-  return new TextEncoder().encode(value).length;
-}
-
-export function assertSlug(slug: string): void {
-  if (slug.includes("/")) {
-    throw new ProtocolError("BAD_WORK_ID", "El nombre de la obra no puede llevar una barra.");
-  }
-  const size = utf8ByteLength(slug);
-  if (size === 0 || size > MAX_SLUG_BYTES) {
-    throw new ProtocolError("BAD_WORK_ID", "El nombre de la obra tiene que caber en 64 bytes.");
-  }
-}
-
-/**
- * Id canónico anti-squatting: `artist/slug`.
- * Dos artistas pueden usar el mismo slug; ninguno ocupa el id del otro.
- * `verify` y el resto de métodos reciben este string.
- */
-export function canonicalWorkId(artist: string, slug: string): string {
-  if (!artist || artist.includes("/")) {
-    throw new ProtocolError("BAD_WORK_ID", "El artista no puede llevar una barra.");
-  }
-  assertSlug(slug);
-  const canonical = `${artist}/${slug}`;
-  if (utf8ByteLength(canonical) > MAX_CANONICAL_WORK_ID_BYTES) {
-    throw new ProtocolError("BAD_WORK_ID", "El identificador de la obra es demasiado largo.");
-  }
-  return canonical;
-}
-
-export const DEMO_WORK_ID = canonicalWorkId(DEMO_ARTIST_HANDLE, DEMO_SLUG);
-
-export function resolveWorkId(workId: string): string {
-  if (workId === DEMO_WORK_ALIAS) return DEMO_WORK_ID;
-  return workId;
-}
-
-export function isDemoWork(workId: string): boolean {
-  return workId === DEMO_WORK_ID || workId === DEMO_WORK_ALIAS;
-}
-
-/** Slug legible a partir de un título. Vacío si no alcanza. */
 export function suggestSlug(title?: string | null): string {
   const base = (title ?? "")
     .normalize("NFD")
@@ -61,4 +20,13 @@ export function suggestSlug(title?: string | null): string {
     .replace(/^-+|-+$/g, "")
     .slice(0, 48);
   return base.length >= 2 ? base : "";
+}
+
+export function isStellarAddress(value: string): boolean {
+  return /^G[A-Z2-7]{55}$/.test(value);
+}
+
+export function isDemoPublicId(workId: string): boolean {
+  const clean = workId.trim().replace(/^@/, "");
+  return clean === DEMO_WORK_ALIAS || clean === DEMO_WORK_ID;
 }
