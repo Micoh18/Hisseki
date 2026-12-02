@@ -1,0 +1,8 @@
+target/
+node_modules/
+.env*
+dist/
+*.local
+.private-docs/
+uploads/
+hisseki-docs/
