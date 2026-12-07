@@ -17,6 +17,7 @@ import {
   slug,
 } from "@/lib/server/validate";
 import { requireChainWork, requireWritableWork } from "@/lib/server/works";
+import { refreshPublicWork } from "@/lib/work-tag";
 
 /** Hashing a 200 MB timelapse streamed from Storage. */
 export const maxDuration = 120;
@@ -144,5 +145,6 @@ export const POST = route("POST /api/evidence", async (request: Request) => {
     }
     throw new Error(`evidence insert failed: ${error.message}`);
   }
+  refreshPublicWork(artist, workSlug);
   return json({ evidence: present(data) }, 201);
 });

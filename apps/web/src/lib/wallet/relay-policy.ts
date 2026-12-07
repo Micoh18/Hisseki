@@ -1,4 +1,4 @@
-import { Address, Keypair, hash, xdr } from "@hisseki/sdk/stellar";
+import { Address, Keypair, hash, scValToNative, xdr } from "@hisseki/sdk/stellar";
 
 /**
  * What `/api/relay` is willing to pay for. Anything else is refused so the
@@ -35,9 +35,36 @@ export interface RelayPolicy {
 }
 
 export type RelayDecision =
-  | { ok: true; kind: "invoke"; method: string; func: string; auth: string[] }
+  | { ok: true; kind: "invoke"; method: string; work: WorkRef | null; func: string; auth: string[] }
   | { ok: true; kind: "deploy"; func: string; auth: string[] }
   | { ok: false; status: 400 | 403; code: "invalid_request" | "not_allowed"; message: string };
+
+/** The work a relayed call touches, when its arguments name one. */
+export interface WorkRef {
+  artist: string;
+  slug: string;
+}
+
+/**
+ * `open_work(artist, slug, …)` takes the two parts; every other relayed
+ * function takes the canonical `artist/slug` id first. Used only to refresh
+ * the public page, never to authorize.
+ */
+function workRef(method: string, args: xdr.ScVal[]): WorkRef | null {
+  try {
+    if (method === "open_work") {
+      const artist = scValToNative(args[0]!);
+      const slug = scValToNative(args[1]!);
+      return typeof artist === "string" && typeof slug === "string" ? { artist, slug } : null;
+    }
+    const id = scValToNative(args[0]!);
+    if (typeof id !== "string") return null;
+    const cut = id.indexOf("/");
+    return cut > 0 && cut < id.length - 1 ? { artist: id.slice(0, cut), slug: id.slice(cut + 1) } : null;
+  } catch {
+    return null;
+  }
+}
 
 function invalid(message: string): RelayDecision {
   return { ok: false, status: 400, code: "invalid_request", message };
@@ -75,7 +102,7 @@ function checkInvoke(
   args: xdr.InvokeContractArgs,
   auth: xdr.SorobanAuthorizationEntry[],
   policy: RelayPolicy,
-): RelayDecision | { method: string } {
+): RelayDecision | { method: string; work: WorkRef | null } {
   const target = Address.fromScAddress(args.contractAddress).toString();
   if (target !== policy.contractId) return refused("Only calls to the Hisseki contract are relayed.");
   const method = args.functionName.toString();
@@ -89,7 +116,7 @@ function checkInvoke(
       return refused("Each authorization must cover exactly the relayed call.");
     }
   }
-  return { method };
+  return { method, work: workRef(method, args.args) };
 }
 
 function checkDeploy(
@@ -146,7 +173,7 @@ export function evaluateRelayRequest(body: unknown, policy: RelayPolicy): RelayD
     case "hostFunctionTypeInvokeContract": {
       const checked = checkInvoke(hostFunction.invokeContract, entries, policy);
       if ("ok" in checked) return checked;
-      return { ok: true, kind: "invoke", method: checked.method, func, auth };
+      return { ok: true, kind: "invoke", method: checked.method, work: checked.work, func, auth };
     }
     case "hostFunctionTypeCreateContractV2": {
       const rejected = checkDeploy(hostFunction.createContractV2, entries, policy);

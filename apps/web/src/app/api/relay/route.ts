@@ -5,6 +5,7 @@ import { CANONICAL_WALLET_WASM_HASH } from "@/lib/wallet/config";
 import { RateLimiter, clientIp } from "@/lib/wallet/rate-limit";
 import { canonicalDeployer, evaluateRelayRequest, type RelayPolicy } from "@/lib/wallet/relay-policy";
 import type { RelayFailure, RelaySuccess } from "@/lib/wallet/relay-protocol";
+import { refreshPublicWork } from "@/lib/work-tag";
 
 /**
  * POST /api/relay — submits an artist-signed Hisseki call (or a passkey-wallet
@@ -84,6 +85,9 @@ export async function POST(request: Request): Promise<Response> {
     });
     if (submitted.status === "error") {
       return fail(502, "relayer_failed", `The relayer reported a failed transaction (${submitted.hash}).`);
+    }
+    if (decision.kind === "invoke" && decision.work) {
+      refreshPublicWork(decision.work.artist, decision.work.slug);
     }
     const result: RelaySuccess = {
       hash: submitted.hash,

@@ -3,6 +3,7 @@ import { notFound } from "next/navigation";
 import { lookupWork } from "@/lib/hisseki";
 import { lookupOffchainWork } from "@/lib/offchain";
 import { buildVerificationView, type VerificationView } from "@/lib/verification-view";
+import { workTag } from "@/lib/work-tag";
 
 export type Params = { artist: string; slug: string };
 
@@ -15,16 +16,6 @@ export const SAMPLE_WORK: Params = {
   artist: "GDFFZX5TIO44HXSWTZ2TT2BF3M7VHNL4M3NV5Q6BZWAG4LLYYPE6OYBO",
   slug: "e2e-check",
 };
-
-/**
- * Cache tag for one public work. Anything that changes what the page shows
- * (a new milestone, the seal, a moderation decision) can call
- * `revalidateTag(workTag(artist, slug))` to refresh it immediately instead of
- * waiting for the one-minute revalidation.
- */
-export function workTag(artist: string, slug: string): string {
-  return `work:${artist}/${slug}`;
-}
 
 function decodeSegment(value: string): string {
   try {
@@ -49,6 +40,9 @@ export async function readParams(params: Promise<Params>): Promise<Params> {
  * request, and a `notFound()` thrown during that prerender keeps its 404
  * status. A shorter profile would turn this into a request-time hole and the
  * status would fall back to 200. RPC failures throw and are not cached.
+ *
+ * Every route that writes (the relay and the off-chain API) calls
+ * `refreshPublicWork`, so a new milestone or the seal shows on the next visit.
  */
 async function readVerification(artist: string, slug: string): Promise<VerificationView | null> {
   "use cache";

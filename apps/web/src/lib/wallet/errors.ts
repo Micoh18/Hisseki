@@ -27,10 +27,28 @@ function causes(error: unknown): unknown[] {
   return chain;
 }
 
+/**
+ * passkey-kit's signer rethrows a failed `navigator.credentials.get` as a
+ * ValidationError whose `context.cause` is only the original *message*, so the
+ * DOMException name is gone. These are the messages Chrome, Safari and Firefox
+ * give for a dismissed, timed-out or denied prompt.
+ */
+const FLATTENED_CANCEL = /not allowed|timed out|cancel|abort|denied permission/i;
+
+function isFlattenedCancellation(item: unknown): boolean {
+  const { name, message, context } = item as { name?: unknown; message?: unknown; context?: { cause?: unknown } };
+  if (name !== "ValidationError" || typeof message !== "string" || !/^WebAuthn \w+ failed$/.test(message)) return false;
+  return typeof context?.cause === "string" && FLATTENED_CANCEL.test(context.cause);
+}
+
 export function isCancellation(error: unknown): boolean {
   return causes(error).some((item) => {
     const { name, code } = item as { name?: unknown; code?: unknown };
-    return (typeof name === "string" && CANCEL_NAMES.has(name)) || (typeof code === "string" && CANCEL_CODES.has(code));
+    return (
+      (typeof name === "string" && CANCEL_NAMES.has(name)) ||
+      (typeof code === "string" && CANCEL_CODES.has(code)) ||
+      isFlattenedCancellation(item)
+    );
   });
 }
 

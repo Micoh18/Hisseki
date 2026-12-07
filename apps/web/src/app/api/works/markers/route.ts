@@ -3,6 +3,7 @@ import { assertProofOfControl } from "@/lib/server/proof";
 import { serviceSupabase } from "@/lib/server/supabase";
 import { MAX_MILESTONE_INDEX, address, proofString, slug } from "@/lib/server/validate";
 import { requireChainWork, requireWritableWork } from "@/lib/server/works";
+import { refreshPublicWork } from "@/lib/work-tag";
 
 /** numeric(10, 3) in the schema. */
 const MAX_AT_SECONDS = 9_999_999.999;
@@ -78,6 +79,7 @@ export const PUT = route("PUT /api/works/markers", async (request: Request) => {
     p_markers: markers.map((m) => ({ milestone_index: m.milestoneIndex, at_seconds: m.atSeconds })),
   });
   if (error) throw new Error(`markers replace failed: ${error.message}`);
+  refreshPublicWork(artist, workSlug);
 
   return json({
     markers: data

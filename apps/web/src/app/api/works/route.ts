@@ -3,6 +3,7 @@ import { assertProofOfControl } from "@/lib/server/proof";
 import { serviceSupabase } from "@/lib/server/supabase";
 import { address, optionalTitle, proofString, slug } from "@/lib/server/validate";
 import { findWorkRow, requireChainWork, type WorkRow } from "@/lib/server/works";
+import { refreshPublicWork } from "@/lib/work-tag";
 
 function present(row: WorkRow) {
   return {
@@ -48,6 +49,7 @@ export const POST = route("POST /api/works", async (request: Request) => {
     if (title === null || title === existing.title) return json({ work: present(existing) }, 200);
     const { data, error } = await supabase.from("works").update({ title }).eq("id", existing.id).select("*").single();
     if (error) throw new Error(`works update failed: ${error.message}`);
+    refreshPublicWork(artist, workSlug);
     return json({ work: present(data) }, 200);
   }
 
@@ -64,5 +66,6 @@ export const POST = route("POST /api/works", async (request: Request) => {
     }
     throw new Error(`works insert failed: ${error.message}`);
   }
+  refreshPublicWork(artist, workSlug);
   return json({ work: present(data) }, 201);
 });
