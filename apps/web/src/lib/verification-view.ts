@@ -9,6 +9,14 @@ export interface TimelineEntry {
   ordinal: number;
   label: string;
   challengeCode: string;
+  /** On-chain challenge nonce (u64 as a string). Part of the code's preimage. */
+  challengeId: string;
+  /** 16-byte challenge salt, lowercase hex. Part of the code's preimage. */
+  salt: string;
+  /** Ledger, and its close time, where the challenge was issued. */
+  issuedLedger: number;
+  issuedAt: number;
+  /** Ledger where the milestone or seal was recorded. */
   ledger: number;
   ledgerUrl: string | null;
   timestamp: number;
@@ -37,6 +45,8 @@ export interface VerificationView {
   entries: TimelineEntry[];
   spanSeconds: number;
   distinctLedgers: number;
+  /** Milestones recorded on-chain (the seal is not counted). */
+  milestoneCount: number;
   /** Final export when sealed, otherwise the latest milestone capture. */
   heroImage: EvidenceFile | null;
   heroChallengeCode: string | null;
@@ -71,6 +81,10 @@ export function buildVerificationView(
       ordinal: position + 1,
       label: milestone.label,
       challengeCode: milestone.challengeCode,
+      challengeId: milestone.challengeId,
+      salt: milestone.salt,
+      issuedLedger: milestone.challengeIssuedLedger,
+      issuedAt: milestone.challengeIssuedAt,
       ledger: milestone.ledger,
       ledgerUrl: ledgerUrl(timeline.network, milestone.ledger),
       timestamp: milestone.timestamp,
@@ -95,6 +109,10 @@ export function buildVerificationView(
       ordinal: timeline.milestones.length + 1,
       label: "Final export",
       challengeCode: seal.challengeCode,
+      challengeId: seal.challengeId,
+      salt: seal.challengeSalt,
+      issuedLedger: seal.challengeIssuedLedger,
+      issuedAt: seal.challengeIssuedAt,
       ledger: seal.sealedLedger,
       ledgerUrl: ledgerUrl(timeline.network, seal.sealedLedger),
       timestamp: seal.sealedAt,
@@ -124,6 +142,7 @@ export function buildVerificationView(
     entries,
     spanSeconds: timeline.spanSeconds,
     distinctLedgers: new Set(entries.map((entry) => entry.ledger)).size,
+    milestoneCount: timeline.milestones.length,
     heroImage: heroEntry?.image ?? null,
     heroChallengeCode: heroEntry?.challengeCode ?? null,
     heroLedger: heroEntry?.ledger ?? null,
