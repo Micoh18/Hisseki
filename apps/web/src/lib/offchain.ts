@@ -2,11 +2,12 @@ import { createHash } from "node:crypto";
 import { createClient, type SupabaseClient } from "@supabase/supabase-js";
 import { cacheLife } from "next/cache";
 import { supabaseEnv } from "./env";
+import type { Database } from "./server/database.types";
 
 export const EVIDENCE_BUCKET = "evidence";
 
-export type ModerationState = "none" | "under_review" | "revoked" | "hidden";
-export type EvidenceKind = "milestone_capture" | "final_export" | "clean_export" | "timelapse";
+export type ModerationState = Database["public"]["Enums"]["moderation_state"];
+export type EvidenceKind = Database["public"]["Enums"]["evidence_kind"];
 
 export interface EvidenceFile {
   kind: EvidenceKind;
@@ -44,33 +45,15 @@ export type OffchainLookup =
   | { kind: "missing" }
   | { kind: "found"; work: OffchainWork };
 
-let anonClient: SupabaseClient | undefined;
+let anonClient: SupabaseClient<Database> | undefined;
 
-function readClient(): SupabaseClient | null {
+function readClient(): SupabaseClient<Database> | null {
   const env = supabaseEnv();
   if (!env) return null;
-  anonClient ??= createClient(env.url, env.anonKey, {
+  anonClient ??= createClient<Database>(env.url, env.anonKey, {
     auth: { persistSession: false, autoRefreshToken: false },
   });
   return anonClient;
-}
-
-interface WorkRow {
-  id: string;
-  title: string | null;
-  moderation_state: ModerationState;
-  artists: { alias: string; handle: string | null } | null;
-  evidence_files: {
-    kind: EvidenceKind;
-    milestone_index: number | null;
-    sha256: string;
-    storage_path: string;
-    mime_type: string;
-    byte_size: number;
-    width: number | null;
-    height: number | null;
-  }[];
-  timelapse_markers: { milestone_index: number | null; at_seconds: number | string }[];
 }
 
 export async function lookupOffchainWork(artist: string, slug: string): Promise<OffchainLookup> {
@@ -84,7 +67,7 @@ export async function lookupOffchainWork(artist: string, slug: string): Promise<
     )
     .eq("artist_address", artist)
     .eq("slug", slug)
-    .maybeSingle<WorkRow>();
+    .maybeSingle();
 
   if (error) throw new Error(`Supabase read failed: ${error.message}`);
   if (!data) return { kind: "missing" };
