@@ -23,6 +23,14 @@ const deployLimiter = new RateLimiter(3, 60 * 60 * 1000);
 /** Channels confirms inclusion before answering, which can take a few ledgers. */
 export const maxDuration = 60;
 
+/**
+ * Channels usually answers in 5 to 15 s, but its answer sometimes never comes
+ * even though the transaction was included. Stop waiting well before the
+ * platform kills the function, and tell the caller the outcome is unknown: the
+ * studio then looks the write up on-chain instead of treating it as a failure.
+ */
+const RELAYER_TIMEOUT_MS = 30_000;
+
 function fail(status: number, code: string, message: string, headers?: HeadersInit): Response {
   const body: RelayFailure = { error: { code, message } };
   return Response.json(body, { status, headers: { "Cache-Control": "no-store", ...headers } });
@@ -72,6 +80,7 @@ export async function POST(request: Request): Promise<Response> {
   const relayer = new OpenZeppelinRelayerAdapter({
     apiKey,
     baseUrl: process.env.CHANNELS_BASE_URL || undefined,
+    fetchImpl: (input, init) => fetch(input, { ...init, signal: AbortSignal.timeout(RELAYER_TIMEOUT_MS) }),
   });
   try {
     const submitted = await relayer.submitSorobanCall({
@@ -95,6 +104,13 @@ export async function POST(request: Request): Promise<Response> {
     };
     return Response.json(result, { headers: { "Cache-Control": "no-store" } });
   } catch (error) {
+    if (error instanceof Error && (error.name === "TimeoutError" || error.name === "AbortError")) {
+      // The call may have landed: refresh the public page anyway.
+      if (decision.kind === "invoke" && decision.work) {
+        refreshPublicWork(decision.work.artist, decision.work.slug);
+      }
+      return fail(504, "relayer_timeout", "The relayer did not answer in time. The call may still have been saved.");
+    }
     if (error instanceof HissekiProtocolError && error.code !== "InvalidInput") {
       return fail(422, error.code, error.message);
     }
