@@ -1,0 +1,135 @@
+import type { HissekiNetwork, VerificationTimeline } from "@hisseki/sdk";
+import { ledgerUrl } from "./hisseki";
+import type { EvidenceFile, ModerationState, OffchainLookup, TimelapseMarker } from "./offchain";
+
+/** One row of the public timeline: an on-chain milestone or the closing seal. */
+export interface TimelineEntry {
+  kind: "milestone" | "seal";
+  /** M1, M2… The seal is numbered after the last milestone. */
+  ordinal: number;
+  label: string;
+  challengeCode: string;
+  ledger: number;
+  ledgerUrl: string | null;
+  timestamp: number;
+  /** Seconds since the previous entry; null for the first one. */
+  gapSeconds: number | null;
+  /** Anchored SHA-256 digests for this entry. */
+  hashes: { label: string; sha256: string }[];
+  /** Off-chain file whose bytes should hash to the first anchored digest. */
+  image: EvidenceFile | null;
+  marker: TimelapseMarker | null;
+}
+
+export interface VerificationView {
+  workId: string;
+  artist: string;
+  slug: string;
+  network: HissekiNetwork;
+  contractId: string;
+  contractUrl: string;
+  status: "in_process" | "sealed";
+  moderation: ModerationState;
+  title: string | null;
+  artistAlias: string | null;
+  artistHandle: string | null;
+  medium: string;
+  entries: TimelineEntry[];
+  spanSeconds: number;
+  distinctLedgers: number;
+  /** Final export when sealed, otherwise the latest milestone capture. */
+  heroImage: EvidenceFile | null;
+  heroChallengeCode: string | null;
+  heroLedger: number | null;
+  timelapse: EvidenceFile | null;
+  timelapseHash: string | null;
+  /** False when Supabase is not provisioned: only on-chain data is shown. */
+  offchainAvailable: boolean;
+  /** Work exists on-chain but was never registered in the Hisseki studio. */
+  registeredInStudio: boolean;
+}
+
+export function buildVerificationView(
+  timeline: VerificationTimeline,
+  artist: string,
+  slug: string,
+  offchain: OffchainLookup,
+): VerificationView {
+  const work = offchain.kind === "found" ? offchain.work : null;
+  const evidence = work?.evidence ?? [];
+  const markers = work?.markers ?? [];
+
+  const captureFor = (index: number) =>
+    evidence.find((file) => file.kind === "milestone_capture" && file.milestoneIndex === index) ?? null;
+  const fileOf = (kind: EvidenceFile["kind"]) => evidence.find((file) => file.kind === kind) ?? null;
+  const markerFor = (index: number | null) => markers.find((marker) => marker.milestoneIndex === index) ?? null;
+
+  const entries: TimelineEntry[] = timeline.milestones.map((milestone, position) => {
+    const previous = timeline.milestones[position - 1];
+    return {
+      kind: "milestone",
+      ordinal: position + 1,
+      label: milestone.label,
+      challengeCode: milestone.challengeCode,
+      ledger: milestone.ledger,
+      ledgerUrl: ledgerUrl(timeline.network, milestone.ledger),
+      timestamp: milestone.timestamp,
+      gapSeconds: previous ? milestone.timestamp - previous.timestamp : null,
+      hashes: milestone.evidenceHashes.map((sha256, i) => ({
+        label: milestone.evidenceHashes.length > 1 ? `Capture ${i + 1}` : "Capture",
+        sha256,
+      })),
+      image: captureFor(milestone.index),
+      marker: markerFor(milestone.index),
+    };
+  });
+
+  const seal = timeline.seal;
+  const finalExport = fileOf("final_export");
+  if (seal) {
+    const last = timeline.milestones[timeline.milestones.length - 1];
+    const hashes = [{ label: "Final export", sha256: seal.finalExportHash }];
+    if (seal.timelapseHash) hashes.push({ label: "Timelapse", sha256: seal.timelapseHash });
+    entries.push({
+      kind: "seal",
+      ordinal: timeline.milestones.length + 1,
+      label: "Final export",
+      challengeCode: seal.challengeCode,
+      ledger: seal.sealedLedger,
+      ledgerUrl: ledgerUrl(timeline.network, seal.sealedLedger),
+      timestamp: seal.sealedAt,
+      gapSeconds: last ? seal.sealedAt - last.timestamp : null,
+      hashes,
+      image: finalExport,
+      marker: markerFor(null),
+    });
+  }
+
+  const lastMilestone = entries.filter((entry) => entry.kind === "milestone").at(-1) ?? null;
+  const heroEntry = seal ? entries.at(-1)! : lastMilestone;
+
+  return {
+    workId: timeline.workId,
+    artist,
+    slug,
+    network: timeline.network,
+    contractId: timeline.contractId,
+    contractUrl: timeline.explorer.contractUrl,
+    status: timeline.status,
+    moderation: work?.moderation ?? "none",
+    title: work?.title ?? null,
+    artistAlias: work?.artistAlias ?? null,
+    artistHandle: work?.artistHandle ?? null,
+    medium: timeline.work.medium,
+    entries,
+    spanSeconds: timeline.spanSeconds,
+    distinctLedgers: new Set(entries.map((entry) => entry.ledger)).size,
+    heroImage: heroEntry?.image ?? null,
+    heroChallengeCode: heroEntry?.challengeCode ?? null,
+    heroLedger: heroEntry?.ledger ?? null,
+    timelapse: fileOf("timelapse"),
+    timelapseHash: seal?.timelapseHash ?? null,
+    offchainAvailable: offchain.kind !== "unconfigured",
+    registeredInStudio: offchain.kind === "found",
+  };
+}

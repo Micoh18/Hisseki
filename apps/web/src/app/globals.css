@@ -1,0 +1,139 @@
+@import "tailwindcss";
+
+/*
+ * Hisseki Design System v0.1 — "Sumi & Archive" (Figma PsxAviN9fX7xwDudfQBKM0).
+ * Vermilion is reserved for the Hisseki seal, the Sealed state and the active
+ * milestone. Jade marks anything confirmed on Stellar.
+ */
+@theme {
+  --color-archive: #f8f7f4;
+  --color-canvas: #ffffff;
+  --color-subtle: #f1efe9;
+  --color-hairline: #e6e4de;
+  --color-strong: #cfccc4;
+  --color-ink: #141413;
+  --color-on-ink: #f8f7f4;
+  --color-secondary: #5e5d58;
+  --color-muted: #8a8880;
+  --color-vermilion: #c83e2b;
+  --color-vermilion-hover: #ae3221;
+  --color-vermilion-tint: #fdf2f0;
+  --color-verified: #1f6e58;
+  --color-verified-tint: #eef7f4;
+  --color-review: #8a6a12;
+  --color-review-tint: #fbf4e1;
+
+  --radius-xs: 4px;
+  --radius-sm: 6px;
+  --radius-md: 10px;
+  --radius-lg: 14px;
+  --radius-xl: 20px;
+
+  --shadow-gallery: 0 8px 24px 0 rgb(20 20 18 / 0.06);
+  --shadow-segment: 0 1px 3px 0 rgb(20 20 18 / 0.08);
+
+  --font-serif: var(--font-instrument-serif), Georgia, serif;
+  --font-sans: var(--font-inter), system-ui, sans-serif;
+  --font-mono: var(--font-jetbrains-mono), ui-monospace, monospace;
+}
+
+@layer base {
+  html {
+    background: var(--color-archive);
+    color: var(--color-ink);
+  }
+
+  body {
+    font-family: var(--font-sans);
+  }
+
+  ::selection {
+    background: var(--color-ink);
+    color: var(--color-on-ink);
+  }
+}
+
+/* Type scale from the Design System (size / line height / tracking). */
+@utility text-display-xl {
+  font-family: var(--font-serif);
+  font-size: 64px;
+  line-height: 68px;
+  letter-spacing: -0.01em;
+}
+@utility text-display-l {
+  font-family: var(--font-serif);
+  font-size: 44px;
+  line-height: 50px;
+  letter-spacing: -0.005em;
+}
+@utility text-display-m {
+  font-family: var(--font-serif);
+  font-size: 32px;
+  line-height: 38px;
+}
+@utility text-display-s {
+  font-family: var(--font-serif);
+  font-size: 24px;
+  line-height: 30px;
+}
+@utility text-heading-m {
+  font-size: 18px;
+  line-height: 26px;
+  font-weight: 600;
+}
+@utility text-heading-s {
+  font-size: 15px;
+  line-height: 22px;
+  font-weight: 600;
+  letter-spacing: -0.002em;
+}
+@utility text-body-m {
+  font-size: 15px;
+  line-height: 22px;
+}
+@utility text-body-s {
+  font-size: 13px;
+  line-height: 19px;
+}
+@utility text-label-m {
+  font-size: 14px;
+  line-height: 20px;
+  font-weight: 500;
+}
+@utility text-label-s {
+  font-size: 12px;
+  line-height: 16px;
+  font-weight: 500;
+}
+@utility text-overline {
+  font-size: 11px;
+  line-height: 14px;
+  font-weight: 600;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+}
+@utility text-mono-l {
+  font-family: var(--font-mono);
+  font-size: 28px;
+  line-height: 34px;
+  font-weight: 700;
+}
+@utility text-mono-m {
+  font-family: var(--font-mono);
+  font-size: 14px;
+  line-height: 20px;
+  font-weight: 500;
+}
+@utility text-mono-s {
+  font-family: var(--font-mono);
+  font-size: 12px;
+  line-height: 16px;
+}
+@utility text-mono-xs {
+  font-family: var(--font-mono);
+  font-size: 10px;
+  line-height: 14px;
+  font-weight: 500;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
