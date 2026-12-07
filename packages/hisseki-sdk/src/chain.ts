@@ -23,6 +23,7 @@ import {
 import { HissekiProtocolError, hissekiErrorFromMessage } from './errors.js';
 import { assembleTimeline } from './timeline.js';
 import type {
+  AuthSigner,
   HissekiNetwork,
   IssueChallengeResult,
   OpenWorkResult,
@@ -40,7 +41,11 @@ import type {
 
 export interface HissekiRpc {
   getAccount(address: string): Promise<{ accountId(): string; sequenceNumber(): string }>;
-  simulateTransaction(tx: Transaction): Promise<rpc.Api.SimulateTransactionResponse>;
+  simulateTransaction(
+    tx: Transaction,
+    addlResources?: undefined,
+    authMode?: rpc.Api.SimulationAuthMode,
+  ): Promise<rpc.Api.SimulateTransactionResponse>;
   getTransaction?(hash: string): Promise<rpc.Api.GetTransactionResponse>;
   sendTransaction?(tx: Transaction): Promise<{ hash: string; status: string }>;
 }
@@ -72,6 +77,22 @@ export function networkDefaults(network: HissekiNetwork): { rpcUrl: string; pass
       return exhaustive;
     }
   }
+}
+
+/**
+ * Simulation source used when no `sourceAccount` is configured. Simulation
+ * only needs a syntactically valid account; this one is never asked to sign.
+ * Fixed rather than random so server renders stay deterministic (derived from
+ * sha256("hisseki-simulation-source")).
+ */
+export const DEFAULT_SIMULATION_SOURCE = 'GCZELQE33AJT5PQTQ34QAEINE2GMBJNG3X3FRWHM4HRMJMLFIEEDJ3YC';
+
+/** Ledgers an auth signature stays valid after simulation (~10 minutes). */
+export const AUTH_VALIDITY_LEDGERS = 120;
+
+interface CallSigning {
+  signerSecret?: string;
+  authSigner?: AuthSigner;
 }
 
 function sleep(ms: number): Promise<void> {
@@ -179,6 +200,7 @@ export interface SorobanTransportOptions {
   networkPassphrase?: string;
   sourceAccount?: string;
   signerSecret?: string;
+  authSigner?: AuthSigner;
   relayer?: RelayerAdapter;
   rpc?: HissekiRpc;
   confirmationAttempts?: number;
@@ -197,6 +219,7 @@ export class SorobanTransport implements ProtocolTransport {
   private readonly passphrase: string;
   private readonly sourceAccount?: string;
   private readonly signerSecret?: string;
+  private readonly authSigner?: AuthSigner;
   private readonly relayer?: RelayerAdapter;
   private readonly rpc?: HissekiRpc;
   private readonly confirmationAttempts: number;
@@ -211,6 +234,7 @@ export class SorobanTransport implements ProtocolTransport {
     this.passphrase = options.networkPassphrase ?? defaults.passphrase;
     this.sourceAccount = options.sourceAccount;
     this.signerSecret = options.signerSecret;
+    this.authSigner = options.authSigner;
     this.relayer = options.relayer;
     this.rpc = options.rpc;
     this.confirmationAttempts = options.confirmationAttempts ?? 8;
@@ -228,6 +252,14 @@ export class SorobanTransport implements ProtocolTransport {
     return workRecordAfterSeal(seal, timeline.work);
   }
 
+  /** Per-call signer first, then the transport default. An external signer wins over a secret. */
+  private signing(input: { signerSecret?: string; authSigner?: AuthSigner }): CallSigning {
+    if (input.authSigner) return { authSigner: input.authSigner };
+    if (input.signerSecret) return { signerSecret: input.signerSecret };
+    if (this.authSigner) return { authSigner: this.authSigner };
+    return { signerSecret: this.signerSecret };
+  }
+
   private server(): HissekiRpc {
     if (this.rpc) return this.rpc;
     return new rpc.Server(this.rpcUrl, { allowHttp: this.rpcUrl.startsWith('http://') });
@@ -238,11 +270,12 @@ export class SorobanTransport implements ProtocolTransport {
     workId: string;
     medium: string;
     signerSecret?: string;
+    authSigner?: AuthSigner;
   }): Promise<OpenWorkResult> {
     const native = await this.invoke(
       'open_work',
       [scAddress(input.artist), scString(input.workId), scSymbol(input.medium)],
-      input.signerSecret ?? this.signerSecret,
+      this.signing(input),
       false,
     );
     return {
@@ -258,6 +291,7 @@ export class SorobanTransport implements ProtocolTransport {
     workId: string;
     caller?: string;
     signerSecret?: string;
+    authSigner?: AuthSigner;
   }): Promise<IssueChallengeResult> {
     if (!input.caller) {
       throw new HissekiProtocolError(
@@ -268,7 +302,7 @@ export class SorobanTransport implements ProtocolTransport {
     const native = await this.invoke(
       'issue_challenge',
       [scString(input.workId), scAddress(input.caller)],
-      input.signerSecret ?? this.signerSecret,
+      this.signing(input),
       false,
       { requireConfirmedResult: true },
     );
@@ -287,6 +321,7 @@ export class SorobanTransport implements ProtocolTransport {
     evidenceHashes: string[];
     label: string;
     signerSecret?: string;
+    authSigner?: AuthSigner;
   }): Promise<RecordMilestoneResult> {
     const native = await this.invoke(
       'record_milestone',
@@ -296,7 +331,7 @@ export class SorobanTransport implements ProtocolTransport {
         scBytes32Vec(input.evidenceHashes),
         scString(input.label),
       ],
-      input.signerSecret ?? this.signerSecret,
+      this.signing(input),
       false,
     );
     return {
@@ -314,6 +349,7 @@ export class SorobanTransport implements ProtocolTransport {
     finalExportHash: string;
     timelapseHash?: string;
     signerSecret?: string;
+    authSigner?: AuthSigner;
   }): Promise<SealWorkResult> {
     const native = await this.invoke(
       'seal_work',
@@ -323,7 +359,7 @@ export class SorobanTransport implements ProtocolTransport {
         scBytes32(input.finalExportHash),
         scOptionalBytes32(input.timelapseHash),
       ],
-      input.signerSecret ?? this.signerSecret,
+      this.signing(input),
       false,
     );
     const seal = decodeSeal(native.value);
@@ -339,12 +375,12 @@ export class SorobanTransport implements ProtocolTransport {
   }
 
   async getConfig(): Promise<ProtocolConfig> {
-    const native = await this.invoke('get_config', [], undefined, true);
+    const native = await this.invoke('get_config', [], {}, true);
     return decodeConfig(native.value);
   }
 
   async verify(workId: string): Promise<VerificationTimeline> {
-    const native = await this.invoke('verify', [scString(workId)], undefined, true);
+    const native = await this.invoke('verify', [scString(workId)], {}, true);
     const bundle = decodeVerificationBundle(native.value);
     return assembleTimeline({
       network: this.network,
@@ -361,27 +397,33 @@ export class SorobanTransport implements ProtocolTransport {
   private async invoke(
     method: string,
     args: xdr.ScVal[],
-    signerSecret: string | undefined,
+    signing: CallSigning,
     readOnly: boolean,
     options?: { requireConfirmedResult?: boolean },
   ): Promise<{ value: unknown; txHash?: string; confirmed: boolean }> {
     const server = this.server();
-    const sourceKey = this.sourceAccount ?? Keypair.random().publicKey();
-    let account: Account;
+    const sourceKey = this.sourceAccount ?? DEFAULT_SIMULATION_SOURCE;
+    let sourceId = sourceKey;
+    let sequence = '0';
     try {
       const loaded = await server.getAccount(sourceKey);
-      account = new Account(loaded.accountId(), loaded.sequenceNumber());
+      sourceId = loaded.accountId();
+      sequence = loaded.sequenceNumber();
     } catch {
-      account = new Account(sourceKey, '0');
+      // Simulation does not need a funded source. Keep the random key at sequence 0.
     }
+    // TransactionBuilder bumps the account it is given, so every build starts
+    // from a fresh copy of the loaded sequence.
+    const build = (operation: xdr.Operation): Transaction =>
+      new TransactionBuilder(new Account(sourceId, sequence), {
+        fee: '100',
+        networkPassphrase: this.passphrase,
+      })
+        .addOperation(operation)
+        .setTimeout(60)
+        .build();
 
-    const tx = new TransactionBuilder(account, {
-      fee: '100',
-      networkPassphrase: this.passphrase,
-    })
-      .addOperation(this.contract.call(method, ...args))
-      .setTimeout(60)
-      .build();
+    const tx = build(this.contract.call(method, ...args));
 
     const simulation = await server.simulateTransaction(tx);
     if (rpc.Api.isSimulationError(simulation) || rpc.Api.isSimulationRestore(simulation)) {
@@ -396,21 +438,49 @@ export class SorobanTransport implements ProtocolTransport {
       return { value: simulated, confirmed: true };
     }
 
-    const signer = signerSecret ? Keypair.fromSecret(signerSecret) : undefined;
-    const auth = signer
-      ? await Promise.all(
-          simulation.result.auth.map((entry) =>
-            authorizeEntry(entry, signer, simulation.latestLedger + 120, this.passphrase),
-          ),
-        )
-      : simulation.result.auth;
-
     const original = tx.operations[0];
     if (!original || original.type !== 'invokeHostFunction') {
       throw new HissekiProtocolError('InvalidInput', 'Simulation did not return an invokeHostFunction');
     }
+
+    const validUntilLedger = simulation.latestLedger + AUTH_VALIDITY_LEDGERS;
+    let auth = simulation.result.auth;
+    let assembleFrom: Transaction = tx;
+    let resources: rpc.Api.SimulateTransactionSuccessResponse = simulation;
+    if (signing.authSigner) {
+      auth = await signing.authSigner(simulation.result.auth, {
+        validUntilLedger,
+        networkPassphrase: this.passphrase,
+      });
+      if (!Array.isArray(auth) || auth.length !== simulation.result.auth.length) {
+        throw new HissekiProtocolError(
+          'InvalidInput',
+          `authSigner must return ${simulation.result.auth.length} entries in the original order`,
+        );
+      }
+      // A contract-account signature makes `__check_auth` read the account's
+      // signer entries, which recording mode never saw. Simulate again with the
+      // signed entries, in enforcing mode, and take the footprint from there.
+      assembleFrom = build(Operation.invokeHostFunction({ func: original.func, auth }));
+      const enforced = await server.simulateTransaction(assembleFrom, undefined, 'enforce');
+      if (rpc.Api.isSimulationError(enforced) || rpc.Api.isSimulationRestore(enforced)) {
+        throw simulationError(enforced);
+      }
+      if (!rpc.Api.isSimulationSuccess(enforced)) {
+        throw new HissekiProtocolError('InvalidInput', `${method} enforcing simulation failed`);
+      }
+      resources = enforced;
+    } else if (signing.signerSecret) {
+      const signer = Keypair.fromSecret(signing.signerSecret);
+      auth = await Promise.all(
+        simulation.result.auth.map((entry) =>
+          authorizeEntry(entry, signer, validUntilLedger, this.passphrase),
+        ),
+      );
+    }
+
     const assembled = rpc
-      .assembleTransaction(tx, simulation)
+      .assembleTransaction(assembleFrom, resources)
       .clearOperations()
       .addOperation(
         Operation.invokeHostFunction({

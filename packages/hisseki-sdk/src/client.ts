@@ -91,6 +91,7 @@ export class HissekiClient {
       networkPassphrase: config.networkPassphrase,
       sourceAccount: config.sourceAccount,
       signerSecret: config.signerSecret,
+      authSigner: config.authSigner,
       relayer: config.relayer,
       confirmationAttempts: config.confirmationAttempts,
       confirmationDelayMs: config.confirmationDelayMs,
@@ -110,6 +111,7 @@ export class HissekiClient {
       workId,
       medium,
       signerSecret: options.signerSecret,
+      authSigner: options.authSigner,
     });
   }
 
@@ -119,6 +121,7 @@ export class HissekiClient {
       workId,
       caller: options.caller,
       signerSecret: options.signerSecret,
+      authSigner: options.authSigner,
     });
   }
 
@@ -138,6 +141,7 @@ export class HissekiClient {
       label,
       artist: options.artist,
       signerSecret: options.signerSecret,
+      authSigner: options.authSigner,
     });
   }
 
@@ -166,6 +170,7 @@ export class HissekiClient {
       timelapseHash: timelapseHash ? normalizeHash(timelapseHash, 'timelapseHash') : undefined,
       artist: resolved.artist,
       signerSecret: resolved.signerSecret,
+      authSigner: resolved.authSigner,
     });
   }
 

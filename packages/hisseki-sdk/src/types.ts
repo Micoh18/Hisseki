@@ -1,4 +1,23 @@
+import type { xdr } from '@stellar/stellar-sdk';
 import type { HissekiErrorCode } from './errors.js';
+
+/** Context handed to an {@link AuthSigner}. */
+export interface AuthSignerContext {
+  /** Last ledger at which the signatures may be used. */
+  validUntilLedger: number;
+  networkPassphrase: string;
+}
+
+/**
+ * Signs Soroban authorization entries outside the SDK, for example with a
+ * passkey smart wallet. Receives every entry the simulation recorded and
+ * returns the same entries, in order, with the caller's ones signed.
+ * Entries for other addresses must be returned unchanged.
+ */
+export type AuthSigner = (
+  entries: xdr.SorobanAuthorizationEntry[],
+  ctx: AuthSignerContext,
+) => Promise<xdr.SorobanAuthorizationEntry[]>;
 
 export type HissekiNetwork = 'testnet' | 'mainnet' | 'futurenet' | 'local';
 
@@ -148,6 +167,8 @@ export interface OpenWorkOptions {
   /** Soroban symbol, default `digital`. */
   medium?: string;
   signerSecret?: string;
+  /** Overrides the client's `authSigner` for this call. Takes precedence over `signerSecret`. */
+  authSigner?: AuthSigner;
 }
 
 export interface IssueChallengeOptions {
@@ -157,6 +178,8 @@ export interface IssueChallengeOptions {
    */
   caller?: string;
   signerSecret?: string;
+  /** Overrides the client's `authSigner` for this call. Takes precedence over `signerSecret`. */
+  authSigner?: AuthSigner;
 }
 
 export interface RecordMilestoneOptions {
@@ -166,11 +189,15 @@ export interface RecordMilestoneOptions {
    */
   artist?: string;
   signerSecret?: string;
+  /** Overrides the client's `authSigner` for this call. Takes precedence over `signerSecret`. */
+  authSigner?: AuthSigner;
 }
 
 export interface SealWorkOptions {
   artist?: string;
   signerSecret?: string;
+  /** Overrides the client's `authSigner` for this call. Takes precedence over `signerSecret`. */
+  authSigner?: AuthSigner;
 }
 
 export interface PreparedSorobanCall {
@@ -207,6 +234,13 @@ export interface HissekiClientConfig {
   sourceAccount?: string;
   /** Default key for auth entries and `DirectSubmissionAdapter`. */
   signerSecret?: string;
+  /**
+   * Default external signer for auth entries (for example a passkey wallet).
+   * Takes precedence over `signerSecret`. After signing, the call is
+   * simulated again in enforcing mode so the footprint includes the
+   * account contract's `__check_auth` reads.
+   */
+  authSigner?: AuthSigner;
   relayer?: RelayerAdapter;
   /** Offline or custom transport. When set, the network is not contacted. */
   transport?: ProtocolTransport;
@@ -223,11 +257,13 @@ export interface ProtocolTransport {
     workId: string;
     medium: string;
     signerSecret?: string;
+    authSigner?: AuthSigner;
   }): Promise<OpenWorkResult>;
   issueChallenge(input: {
     workId: string;
     caller?: string;
     signerSecret?: string;
+    authSigner?: AuthSigner;
   }): Promise<IssueChallengeResult>;
   recordMilestone(input: {
     workId: string;
@@ -236,6 +272,7 @@ export interface ProtocolTransport {
     label: string;
     artist?: string;
     signerSecret?: string;
+    authSigner?: AuthSigner;
   }): Promise<RecordMilestoneResult>;
   sealWork(input: {
     workId: string;
@@ -244,6 +281,7 @@ export interface ProtocolTransport {
     timelapseHash?: string;
     artist?: string;
     signerSecret?: string;
+    authSigner?: AuthSigner;
   }): Promise<SealWorkResult>;
   /** Read admin, challenge TTL, and the configured milestone interval. */
   getConfig(): Promise<ProtocolConfig>;

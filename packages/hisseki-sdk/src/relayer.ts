@@ -5,7 +5,7 @@ import {
   TransactionBuilder,
   rpc,
 } from '@stellar/stellar-sdk';
-import { HissekiProtocolError } from './errors.js';
+import { HissekiProtocolError, hissekiErrorFromMessage } from './errors.js';
 import type { PreparedSorobanCall, RelayerAdapter, RelayerSubmitResult } from './types.js';
 
 const DEFAULT_CHANNELS_URL = 'https://channels.openzeppelin.com/testnet';
@@ -25,20 +25,37 @@ function channelsBody(prepared: PreparedSorobanCall): Record<string, unknown> {
   );
 }
 
+interface ChannelsPayload {
+  hash?: string;
+  txHash?: string;
+  status?: string;
+  result?: { hash?: string; status?: string };
+  /** Channels envelope: `{ success, data: { hash, status, transactionId }, error }`. */
+  success?: boolean;
+  data?: { hash?: string; status?: string; transactionId?: string };
+  error?: string;
+}
+
+/** A contract error named in the relayer's details wins over a generic rejection. */
+function rejected(detail: string): HissekiProtocolError {
+  return (
+    hissekiErrorFromMessage(detail) ??
+    new HissekiProtocolError('InvalidInput', `OpenZeppelin relayer rejected the submission: ${detail}`)
+  );
+}
+
 function readHash(payload: unknown): { hash: string; status: RelayerSubmitResult['status'] } {
-  const body = payload as {
-    hash?: string;
-    txHash?: string;
-    status?: string;
-    result?: { hash?: string; status?: string };
-  };
-  const hash = body.hash ?? body.txHash ?? body.result?.hash;
+  const body = payload as ChannelsPayload;
+  if (body.success === false) {
+    throw rejected(`${body.error ?? 'unknown error'} ${JSON.stringify(body.data ?? {})}`);
+  }
+  const hash = body.hash ?? body.txHash ?? body.result?.hash ?? body.data?.hash;
   if (!hash) {
     throw new HissekiProtocolError('InvalidInput', 'Relayer response did not include a transaction hash');
   }
-  const statusRaw = (body.status ?? body.result?.status ?? 'pending').toLowerCase();
+  const statusRaw = (body.status ?? body.result?.status ?? body.data?.status ?? 'pending').toLowerCase();
   const status: RelayerSubmitResult['status'] =
-    statusRaw === 'success' || statusRaw === 'confirmed'
+    statusRaw === 'success' || statusRaw === 'confirmed' || statusRaw === 'successful'
       ? 'success'
       : statusRaw === 'error' || statusRaw === 'failed'
         ? 'error'
@@ -76,10 +93,7 @@ export class OpenZeppelinRelayerAdapter implements RelayerAdapter {
     });
     const text = await response.text();
     if (!response.ok) {
-      throw new HissekiProtocolError(
-        'InvalidInput',
-        `OpenZeppelin relayer rejected the submission (${response.status}): ${text}`,
-      );
+      throw rejected(`HTTP ${response.status}: ${text}`);
     }
     const parsed: unknown = text ? JSON.parse(text) : {};
     const { hash, status } = readHash(parsed);

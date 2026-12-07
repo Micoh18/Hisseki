@@ -74,6 +74,22 @@ const hisseki = new HissekiClient({
 await hisseki.openWork(artistAddress, { workId: 'studio-sketch-01', medium: 'digital' });
 ```
 
+### Passkey and other external signers
+
+Pass `authSigner` instead of `signerSecret` to sign with a smart wallet (passkey) or any signer that lives outside the SDK. It receives every auth entry the simulation recorded plus `{ validUntilLedger, networkPassphrase }`, and must return the same entries in the same order, with its own signed. The SDK then simulates again in enforcing mode, so the footprint includes the reads the account's `__check_auth` makes, and submits the signed entries. Set it on the client or per call (`openWork(artist, { authSigner })`); a per-call signer wins over the client defaults.
+
+```ts
+const hisseki = new HissekiClient({
+  contractId,
+  network: 'testnet',
+  authSigner: async (entries, { validUntilLedger }) =>
+    Promise.all(entries.map((entry) => wallet.signIfMine(entry, validUntilLedger))),
+  relayer,
+});
+```
+
+`@hisseki/sdk/stellar` re-exports the exact `@stellar/stellar-sdk` build the SDK uses, so an app that hoists a different stellar-sdk version can still create XDR values that interoperate with it.
+
 Self-hosted sponsors can use `FeeBumpRelayerAdapter`. The inner transaction must already be signed by its source account, or pass `innerSigner` (a source keypair or a callback that signs that account). The sponsor key only signs the fee-bump envelope. `DirectSubmissionAdapter` is for builders and CLI tests where the caller pays.
 
 Challenge codes mix a fresh 16-byte salt with the inclusion ledger. `issueChallenge` returns only a challenge read from the included transaction. If the relayer or RPC submission fails, or the transaction is not confirmed, it throws that error and does not substitute the simulated return value. `deriveChallengeCode` reproduces `HK-XXXX` from the published salt and ledger. `seal.challengeCode`, `seal.challengeSalt`, `seal.challengeId`, `seal.challengeIssuedLedger`, and `seal.challengeIssuedAt` are the closing challenge consumed by `sealWork`.
