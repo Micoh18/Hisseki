@@ -18,7 +18,8 @@
     "qrcode": "1.5.4",
     "passkey-kit": "0.20.1",
     "@stellar/stellar-sdk": "16.4.1",
-    "server-only": "0.0.1"
+    "server-only": "0.0.1",
+    "@noble/hashes": "2.4.0"
   },
   "devDependencies": {
     "@tailwindcss/turbopack": "4.3.3",
