@@ -1,24 +1,51 @@
-import { Lockup, Seal } from "@/components/ui/brand";
-import { VerifyForm } from "@/components/verify-form";
+import type { Metadata } from "next";
+import { HowItWorksSection, ThesisTrail, VerificationPreview } from "@/components/landing/demo-sections";
+import { demoWorkHref } from "@/components/landing/demo-work";
+import { Hero } from "@/components/landing/hero";
+import type { LandingVideo } from "@/components/landing/media";
+import { FinalCta, ProblemThesis, ProtocolSection, ValueCards } from "@/components/landing/sections";
+import { SiteFooter } from "@/components/landing/site-footer";
+import { SiteNav } from "@/components/landing/site-nav";
+import { chainEnv } from "@/lib/env";
+
+const DESCRIPTION =
+  "Hisseki shows that an artwork grew from a human process over hours or days. Anyone can check it from a link or QR code, without an account.";
+
+export const metadata: Metadata = {
+  title: { absolute: "Hisseki — Proof of Human Process" },
+  description: DESCRIPTION,
+  alternates: { canonical: "/" },
+  openGraph: {
+    type: "website",
+    siteName: "Hisseki",
+    title: "The stroke can be imitated. The trail cannot.",
+    description: DESCRIPTION,
+    url: "/",
+  },
+};
+
+/*
+ * Landing videos (Figma video slots 01 and 02) drop in here once real files
+ * exist, e.g. { src: "/landing/hero-16x9.mp4", poster: "/landing/hero.webp", badge: "Ambient loop · 8s" }.
+ * Figma's posters are placeholders and are intentionally not shipped.
+ */
+const HERO_VIDEO: LandingVideo | undefined = undefined;
+const PROCESS_VIDEO: LandingVideo | undefined = undefined;
 
 export default function Home() {
   return (
     <div className="flex min-h-full flex-col bg-archive">
-      <header className="border-b border-hairline px-6 py-4 lg:px-12">
-        <Lockup />
-      </header>
-      <main className="mx-auto flex w-full max-w-3xl flex-1 flex-col justify-center gap-10 px-6 py-20">
-        <div className="flex flex-col gap-5">
-          <Seal size={72} />
-          <p className="text-overline text-muted">Proof of human process on Stellar</p>
-          <h1 className="text-display-xl text-ink">An AI image takes five seconds. Your work took days.</h1>
-          <p className="max-w-xl text-body-m text-secondary">
-            Hisseki anchors each stage of an artwork to Stellar with a code that did not exist before you drew it.
-            Anyone can check the process from a link or QR code, without an account or a wallet.
-          </p>
-        </div>
-        <VerifyForm />
+      <SiteNav />
+      <main className="flex-1">
+        <Hero demoHref={demoWorkHref()} video={HERO_VIDEO} />
+        <ProblemThesis trail={<ThesisTrail />} />
+        <HowItWorksSection video={PROCESS_VIDEO} />
+        <VerificationPreview />
+        <ValueCards />
+        <ProtocolSection network={chainEnv().network} />
+        <FinalCta />
       </main>
+      <SiteFooter />
     </div>
   );
 }

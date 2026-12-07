@@ -137,3 +137,7 @@
   letter-spacing: 0.06em;
   text-transform: uppercase;
 }
+@utility text-body-l {
+  font-size: 17px;
+  line-height: 26px;
+}
