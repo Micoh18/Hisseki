@@ -56,3 +56,26 @@ export function supabaseEnv(): SupabaseEnv | null {
   if (!url || !anonKey) return null;
   return { url, anonKey };
 }
+
+export interface DemoEnv {
+  /** Canonical id of the work shown on the landing and on /compare. */
+  work: { artist: string; slug: string } | null;
+  /** AI-generated comparison image (public path or URL) supplied by the team. */
+  aiImage: string | null;
+  /** Optional override for the real artwork; otherwise the work's sealed final export is used. */
+  artworkImage: string | null;
+}
+
+/**
+ * Demo Day configuration. Everything is optional: missing values make the
+ * landing hide its demo links and /compare render a "not configured" state.
+ */
+export function demoEnv(): DemoEnv {
+  const raw = process.env.NEXT_PUBLIC_DEMO_WORK?.trim() ?? "";
+  const match = /^([GC][A-Z2-7]{55})\/([^/?#\s]+)$/.exec(raw);
+  return {
+    work: match ? { artist: match[1]!, slug: match[2]! } : null,
+    aiImage: process.env.NEXT_PUBLIC_DEMO_AI_IMAGE?.trim() || null,
+    artworkImage: process.env.NEXT_PUBLIC_DEMO_ARTWORK_IMAGE?.trim() || null,
+  };
+}

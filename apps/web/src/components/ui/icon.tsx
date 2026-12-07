@@ -16,7 +16,10 @@ export type IconName =
   | "plus"
   | "qr-code"
   | "shield-check"
-  | "upload";
+  | "upload"
+  | "menu"
+  | "repeat"
+  | "arrow-down";
 
 /**
  * Design System icons (Figma "🧩 Componentes / Icons"). The SVG is used as a
