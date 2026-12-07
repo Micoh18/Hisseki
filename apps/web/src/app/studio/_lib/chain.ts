@@ -26,6 +26,35 @@ export async function readTimeline(session: WalletSession, slug: string): Promis
   }
 }
 
+const SETTLE_ATTEMPTS = 6;
+const SETTLE_DELAY_MS = 2500;
+
+export type Settled<T> = { kind: "landed"; value: T } | { kind: "absent" } | { kind: "unknown" };
+
+/**
+ * Finds out whether a chain write landed after its call failed or its answer
+ * was lost. `read` returns the written record, null when the chain was read
+ * and the record is not there, and throws when the chain could not be read.
+ *
+ * With `definite` (the contract itself refused the call) one clean read is
+ * enough to say "absent". Otherwise the write may still be on its way, so the
+ * chain is polled for a while and a miss stays "unknown": the caller must keep
+ * the file and the code, and must not treat it as a failure.
+ */
+export async function settleWrite<T>(read: () => Promise<T | null>, definite: boolean): Promise<Settled<T>> {
+  for (let attempt = 0; attempt < SETTLE_ATTEMPTS; attempt += 1) {
+    if (attempt > 0) await new Promise((resolve) => setTimeout(resolve, SETTLE_DELAY_MS));
+    try {
+      const value = await read();
+      if (value) return { kind: "landed", value };
+      if (definite) return { kind: "absent" };
+    } catch {
+      // Could not read: try again.
+    }
+  }
+  return { kind: "unknown" };
+}
+
 /** On-chain label for milestone `index` (0-based). The public page title-cases it. */
 export function milestoneLabel(index: number): string {
   return index === 0 ? "start" : "progress";

@@ -18,10 +18,19 @@ export function isCancelled(error: unknown): boolean {
   return error instanceof WalletError && error.code === "cancelled";
 }
 
-/** True when the outcome of a chain write is unknown (it may have landed). */
-export function isAmbiguous(error: unknown): boolean {
-  return error instanceof WalletError && (error.code === "network" || error.code === "relayer");
+/**
+ * True when the contract itself refused the call. Anything else that is not a
+ * cancellation (relay, network, a lost answer) leaves the outcome unknown.
+ */
+export function isRefusal(error: unknown): boolean {
+  return error instanceof HissekiProtocolError;
 }
+
+/** Shown when a write may or may not have landed. The same code cannot be used twice, so retrying is safe. */
+export const UNCONFIRMED_WRITE =
+  "We could not confirm whether this was saved. Check your connection and press the button again: it cannot be saved twice.";
+
+export const CHAIN_UNREACHABLE = "We could not reach the network. Check your connection and try again.";
 
 const PROTOCOL: Record<HissekiProtocolError["code"], string> = {
   ChallengeExpired: "This code expired before it was saved. Ask for another one, it is free and takes 3 seconds.",

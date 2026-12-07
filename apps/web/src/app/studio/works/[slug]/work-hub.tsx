@@ -29,8 +29,15 @@ import {
 } from "../../_components/work-parts";
 import type { WorkFiles } from "../../_lib/actions";
 import { publishEvidence } from "../../_lib/api";
-import { MIN_MILESTONES_TO_SEAL, milestoneLabel, milestoneName, readTimeline } from "../../_lib/chain";
-import { artistMessage, isAmbiguous, isCancelled, logFailure } from "../../_lib/errors";
+import { MIN_MILESTONES_TO_SEAL, milestoneLabel, milestoneName, readTimeline, settleWrite } from "../../_lib/chain";
+import {
+  CHAIN_UNREACHABLE,
+  UNCONFIRMED_WRITE,
+  artistMessage,
+  isCancelled,
+  isRefusal,
+  logFailure,
+} from "../../_lib/errors";
 import {
   clearChallenge,
   forgetFile,
@@ -42,6 +49,7 @@ import {
   type StoredChallenge,
 } from "../../_lib/local-store";
 import { finishRegistration } from "../../_lib/register";
+import { UNPUBLISHABLE_IMAGE, isPublishable } from "../../_lib/sniff";
 
 export function WorkHub({ slug }: { slug: string }) {
   const session = useStudioSession();
@@ -143,65 +151,121 @@ function HubReady({
   };
 
   const record = async () => {
-    if (!milestoneChallenge || !hashed) return;
-    const { challenge } = milestoneChallenge;
-    const index = count;
+    if (!milestoneChallenge || !hashed || recording) return;
+    setRecording(true);
+    setError(null);
+    try {
+      await recordFlow(milestoneChallenge.challenge, hashed);
+    } finally {
+      // The view normally remounts with the new milestone count; if the re-read
+      // failed it does not, and the form must not stay locked.
+      setOptimistic(null);
+      setRecording(false);
+    }
+  };
+
+  const recordFlow = async (challenge: StoredChallenge["challenge"], capture: HashedFile) => {
+    // A hash anchored on Stellar is permanent: refuse a file the server would not publish.
+    if (!(await isPublishable(capture.file, "image"))) {
+      setError(UNPUBLISHABLE_IMAGE);
+      return;
+    }
+    const lookup = async () => {
+      const current = await readTimeline(session, slug);
+      if (!current) throw new Error("work not found while recording");
+      return current;
+    };
+    const findRecorded = async () =>
+      (await lookup()).milestones.find((m) => m.challengeId === challenge.challengeId) ?? null;
+
+    // Fresh read first: an earlier attempt with this code may have landed, and
+    // the milestone number must come from the chain, not from this view.
+    let current: VerificationTimeline;
+    try {
+      current = await lookup();
+    } catch (failure) {
+      logFailure("read before record", failure);
+      setError(CHAIN_UNREACHABLE);
+      return;
+    }
+    let milestone = current.milestones.find((m) => m.challengeId === challenge.challengeId) ?? null;
+
     const kept = {
       workId,
       kind: "milestone_capture" as const,
-      sha256: hashed.sha256,
-      blob: hashed.file,
-      name: hashed.file.name,
-      type: hashed.file.type,
-      width: hashed.width,
-      height: hashed.height,
+      sha256: capture.sha256,
+      blob: capture.file,
+      name: capture.file.name,
+      type: capture.file.type,
+      width: capture.width,
+      height: capture.height,
     };
     const key = localFileKey(workId, kept.kind, kept.sha256);
-    setRecording(true);
-    setError(null);
-    // Kept before the chain call, so a reload at any point can still publish it.
-    await keepFile(kept);
-    setOptimistic({ index, code: challenge.code, phase: "anchoring" });
 
-    let recorded = false;
-    try {
-      await artistClient(session).recordMilestone(workId, challenge.challengeId, [hashed.sha256], milestoneLabel(index), {
-        artist: session.address,
-      });
-      recorded = true;
-    } catch (failure) {
-      // The answer may be lost while the call landed: check before offering a retry.
-      if (isAmbiguous(failure)) {
-        const after = await readTimeline(session, slug).catch(() => null);
-        recorded = !!after?.milestones.some((m) => m.challengeId === challenge.challengeId);
-      }
-      if (!recorded) {
-        await forgetFile(key);
-        setOptimistic(null);
-        setRecording(false);
-        if (!isCancelled(failure)) logFailure("record milestone", failure);
-        if (failure instanceof HissekiProtocolError && failure.code === "ChallengeNotFound") {
-          clearChallenge(workId);
-          setLive(null);
+    if (!milestone) {
+      const index = current.milestoneCount;
+      // Kept before the chain call, so a reload at any point can still publish it.
+      await keepFile(kept);
+      setOptimistic({ index, code: challenge.code, phase: "anchoring" });
+      try {
+        const result = await artistClient(session).recordMilestone(
+          workId,
+          challenge.challengeId,
+          [capture.sha256],
+          milestoneLabel(index),
+          { artist: session.address },
+        );
+        // An unconfirmed result is only the simulated value: settle it on the chain.
+        milestone = result.confirmed ? result.milestone : null;
+        if (!milestone) throw new Error("recordMilestone returned an unconfirmed result");
+      } catch (failure) {
+        if (isCancelled(failure)) {
+          // Nothing was sent. Keep the copy if an earlier milestone still needs this same file.
+          if (!pending.some((item) => item.anchored.includes(capture.sha256))) await forgetFile(key);
+          setError(artistMessage(failure));
+          return;
         }
-        setError(artistMessage(failure));
-        return;
+        logFailure("record milestone", failure);
+        const settled = await settleWrite(findRecorded, isRefusal(failure));
+        if (settled.kind === "landed") {
+          milestone = settled.value;
+        } else if (settled.kind === "absent") {
+          // The contract refused it and the chain confirms nothing was recorded.
+          if (!pending.some((item) => item.anchored.includes(capture.sha256))) await forgetFile(key);
+          if (failure instanceof HissekiProtocolError && failure.code === "ChallengeNotFound") {
+            clearChallenge(workId);
+            setLive(null);
+          }
+          setError(artistMessage(failure));
+          return;
+        } else {
+          // It may still land. The file and the code stay, so pressing Save again is safe.
+          setError(UNCONFIRMED_WRITE);
+          return;
+        }
       }
     }
 
     // Recorded on Stellar. From here on, never record it again: only publish.
     clearChallenge(workId);
     setLive(null);
-    setOptimistic({ index, code: challenge.code, phase: "publishing" });
+    if (milestone.evidenceHashes[0] !== capture.sha256) {
+      setError(
+        "This milestone was already saved with a different capture. Choose that same file under the pending uploads to publish it.",
+      );
+      await reload();
+      return;
+    }
+    setOptimistic({ index: milestone.index, code: challenge.code, phase: "publishing" });
     try {
       await publishEvidence(session, {
         slug,
         kind: "milestone_capture",
-        milestoneIndex: index,
-        blob: hashed.file,
-        name: hashed.file.name,
-        width: hashed.width,
-        height: hashed.height,
+        milestoneIndex: milestone.index,
+        blob: capture.file,
+        name: capture.file.name,
+        width: capture.width,
+        height: capture.height,
       });
       await forgetFile(key);
     } catch (failure) {

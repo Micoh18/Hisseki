@@ -25,8 +25,9 @@ import {
 } from "../../../_components/work-parts";
 import type { WorkFiles } from "../../../_lib/actions";
 import { saveMarkers } from "../../../_lib/api";
-import { MIN_MILESTONES_TO_SEAL, readTimeline } from "../../../_lib/chain";
-import { artistMessage, isAmbiguous, isCancelled, logFailure } from "../../../_lib/errors";
+import { MIN_MILESTONES_TO_SEAL, readTimeline, settleWrite } from "../../../_lib/chain";
+import { UNCONFIRMED_WRITE, artistMessage, isCancelled, isRefusal, logFailure } from "../../../_lib/errors";
+import { UNPUBLISHABLE_IMAGE, UNPUBLISHABLE_VIDEO, isPublishable } from "../../../_lib/sniff";
 import {
   clearChallenge,
   clearSealDraft,
@@ -149,6 +150,12 @@ function SealReady({ session, slug, workId, timeline, files, local, reload }: Re
 
   const onExport = async (file: HashedFile) => {
     if (!code) return;
+    // The seal's hashes are permanent: refuse a file the server would not publish.
+    if (!(await isPublishable(file.file, "image"))) {
+      setError(UNPUBLISHABLE_IMAGE);
+      return;
+    }
+    setError(null);
     await keepFile({
       workId,
       kind: "final_export",
@@ -164,6 +171,11 @@ function SealReady({ session, slug, workId, timeline, files, local, reload }: Re
   };
 
   const onTimelapse = async (file: HashedFile) => {
+    if (!(await isPublishable(file.file, "video"))) {
+      setError(UNPUBLISHABLE_VIDEO);
+      return;
+    }
+    setError(null);
     await keepFile({
       workId,
       kind: "timelapse",
@@ -195,18 +207,29 @@ function SealReady({ session, slug, workId, timeline, files, local, reload }: Re
         artist: session.address,
       });
     } catch (failure) {
-      let landed = false;
-      if (isAmbiguous(failure)) {
-        const after = await readTimeline(session, slug).catch(() => null);
-        landed = after?.status === "sealed" && after.seal?.finalExportHash === exportSha;
-      }
-      if (!landed) {
-        if (!isCancelled(failure)) logFailure("seal work", failure);
-        if (failure instanceof HissekiProtocolError && failure.code === "ChallengeNotFound") {
-          clearChallenge(workId);
-          setLive(null);
-        }
+      if (isCancelled(failure)) {
         setError(artistMessage(failure));
+        setSealing("idle");
+        return;
+      }
+      logFailure("seal work", failure);
+      // The seal may have landed even though the call failed or its answer was
+      // lost (a second attempt then answers "already sealed"): ask the chain.
+      const settled = await settleWrite(async () => {
+        const current = await readTimeline(session, slug);
+        if (!current) throw new Error("work not found while sealing");
+        return current.status === "sealed" && current.seal?.finalExportHash === exportSha ? current : null;
+      }, isRefusal(failure));
+      if (settled.kind !== "landed") {
+        if (settled.kind === "absent") {
+          if (failure instanceof HissekiProtocolError && failure.code === "ChallengeNotFound") {
+            clearChallenge(workId);
+            setLive(null);
+          }
+          setError(artistMessage(failure));
+        } else {
+          setError(UNCONFIRMED_WRITE);
+        }
         setSealing("idle");
         return;
       }
@@ -217,7 +240,8 @@ function SealReady({ session, slug, workId, timeline, files, local, reload }: Re
     setSealing("publishing");
     let complete = true;
     const after = await readTimeline(session, slug).catch(() => null);
-    if (after) {
+    // A node that has not seen the seal yet lists no seal files: that is not "complete".
+    if (after?.status === "sealed") {
       const latest = await localFiles(workId);
       for (const item of pendingUploads(after, files, latest)) {
         if (!item.local) {
@@ -249,6 +273,7 @@ function SealReady({ session, slug, workId, timeline, files, local, reload }: Re
       return;
     }
     await reload();
+    setSealing("idle");
   };
 
   const span = spanText(timeline, now);

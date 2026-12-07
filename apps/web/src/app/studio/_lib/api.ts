@@ -2,6 +2,7 @@
 
 import { signProof, type ProofChallenge, type WalletSession } from "@/lib/wallet";
 import { ApiFailure } from "./errors";
+import { sniffEvidenceType } from "./sniff";
 
 /* Client for the off-chain API (Contract B). */
 
@@ -182,7 +183,8 @@ export async function publishEvidence(
     height?: number | null;
   },
 ): Promise<void> {
-  const mimeType = mimeOf(input.blob, input.name);
+  // The server compares the declared type with the stored bytes, so declare what the bytes say.
+  const mimeType = (await sniffEvidenceType(input.blob).catch(() => null)) ?? mimeOf(input.blob, input.name);
   const ticket = await withProof(session, (proof) =>
     call<UploadTicket>("/api/evidence/upload-url", {
       method: "POST",

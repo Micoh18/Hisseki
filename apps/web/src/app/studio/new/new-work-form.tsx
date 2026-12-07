@@ -2,13 +2,12 @@
 
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useState, type FormEvent } from "react";
-import { HissekiProtocolError } from "@hisseki/sdk";
+import { useRef, useState, type FormEvent } from "react";
 import { Button } from "@/components/ui/button";
 import { artistClient } from "@/lib/wallet";
 import { Notice, StudioPage, useStudioSession } from "../_components/shell";
-import { MEDIUMS, freeSlug, readTimeline, slugFromTitle } from "../_lib/chain";
-import { artistMessage, isAmbiguous, isCancelled, logFailure } from "../_lib/errors";
+import { MEDIUMS, freeSlug, readTimeline, settleWrite, slugFromTitle } from "../_lib/chain";
+import { UNCONFIRMED_WRITE, artistMessage, isCancelled, isRefusal, logFailure } from "../_lib/errors";
 import { rememberUnregistered } from "../_lib/local-store";
 import { finishRegistration } from "../_lib/register";
 import { rememberAlias } from "../_lib/session";
@@ -30,6 +29,8 @@ function untitledBase(): string {
 export function NewWorkForm() {
   const session = useStudioSession();
   const router = useRouter();
+  /** Name used by the last open attempt, kept so a retry does not open a second work. */
+  const attempted = useRef<string | null>(null);
   const [title, setTitle] = useState("");
   const [alias, setAlias] = useState("");
   const [medium, setMedium] = useState<(typeof MEDIUMS)[number]["value"]>("digital");
@@ -68,9 +69,18 @@ export function NewWorkForm() {
     }
 
     let slug: string;
+    let alreadyOpen = false;
     try {
       setPhase("naming");
-      slug = await freeSlug(session, slugFromTitle(cleanTitle ?? "") || untitledBase());
+      // An earlier attempt whose outcome was unknown may have landed since:
+      // reuse its name instead of opening a second work next to it.
+      const earlier = attempted.current;
+      if (earlier && (await readTimeline(session, earlier))) {
+        slug = earlier;
+        alreadyOpen = true;
+      } else {
+        slug = await freeSlug(session, slugFromTitle(cleanTitle ?? "") || untitledBase());
+      }
     } catch (failure) {
       logFailure("check slug", failure);
       setError(artistMessage(failure));
@@ -80,14 +90,20 @@ export function NewWorkForm() {
 
     try {
       setPhase("opening");
-      await artistClient(session).openWork(session.address, { workId: slug, medium });
+      attempted.current = slug;
+      if (!alreadyOpen) await artistClient(session).openWork(session.address, { workId: slug, medium });
     } catch (failure) {
-      // The call may have landed even if the answer was lost.
-      const landed = isAmbiguous(failure) ? await readTimeline(session, slug).catch(() => null) : null;
-      const exists = failure instanceof HissekiProtocolError && failure.code === "WorkAlreadyExists";
-      if (!landed || exists) {
-        if (!isCancelled(failure)) logFailure("open work", failure);
+      if (isCancelled(failure)) {
         setError(artistMessage(failure));
+        setPhase("idle");
+        return;
+      }
+      logFailure("open work", failure);
+      // The name was free a moment ago, so if the work exists now this call
+      // opened it, even though it failed or its answer was lost.
+      const settled = await settleWrite(() => readTimeline(session, slug), isRefusal(failure));
+      if (settled.kind !== "landed") {
+        setError(settled.kind === "absent" ? artistMessage(failure) : UNCONFIRMED_WRITE);
         setPhase("idle");
         return;
       }
