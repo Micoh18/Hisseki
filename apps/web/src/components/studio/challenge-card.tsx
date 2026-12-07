@@ -169,7 +169,7 @@ export function ChallengeCard({
         {expired ? (
           <div className="flex flex-col gap-3 rounded-sm bg-review-tint p-3">
             <p className="text-body-s text-ink">
-              This code expired. Ask for another one: it is free and takes a few seconds.
+              It expired. Ask for another one, it is free and takes 3 seconds.
             </p>
             {onRequestNew && (
               <Button kind="ink" icon="plus" onClick={onRequestNew} disabled={requestingNew} className="w-full sm:w-fit">
