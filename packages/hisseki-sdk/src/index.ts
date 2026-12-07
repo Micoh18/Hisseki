@@ -74,12 +74,14 @@ export {
 } from './relayer.js';
 export type { DirectSubmissionOptions, FeeBumpOptions } from './relayer.js';
 
-export { SorobanTransport, networkDefaults, relayerSubmissionError, sealFollowUpError, workRecordAfterSeal } from './chain.js';
+export { AUTH_VALIDITY_LEDGERS, DEFAULT_SIMULATION_SOURCE, SorobanTransport, networkDefaults, relayerSubmissionError, sealFollowUpError, workRecordAfterSeal } from './chain.js';
 export type { HissekiRpc, SorobanTransportOptions } from './chain.js';
 
 export { assembleTimeline, formatDuration, milestoneIntervals, verificationSummary } from './timeline.js';
 
 export type {
+  AuthSigner,
+  AuthSignerContext,
   CallReceipt,
   ChallengeRecord,
   ExplorerLink,

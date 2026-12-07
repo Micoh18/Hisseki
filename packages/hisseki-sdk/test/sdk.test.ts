@@ -1,5 +1,6 @@
 import {
   Account,
+  Address,
   Asset,
   FeeBumpTransaction,
   Keypair,
@@ -42,6 +43,7 @@ import {
   sha256Hex,
   verify,
 } from '../src/index.js';
+import type { PreparedSorobanCall } from '../src/index.js';
 
 const ARTIST = 'GARTISTHISSEKIEXAMPLE';
 const STRANGER = 'GSTRANGERHISSEKIEXAMPLE';
@@ -883,5 +885,269 @@ describe('contract return decoding and RPC verify', () => {
     expect(issued.challenge.code).toBe(confirmedCode);
     expect(issued.challenge.code).not.toBe(simulatedCode);
     expect(issued.txHash).toBe('ef'.repeat(32));
+  });
+});
+
+describe('external auth signing (authSigner)', () => {
+  const contractId = 'CADQOBYHA4DQOBYHA4DQOBYHA4DQOBYHA4DQOBYHA4DQOBYHA4DQP5KR';
+  const wallet = 'CAAQCAIBAEAQCAIBAEAQCAIBAEAQCAIBAEAQCAIBAEAQCAIBAEAQC526';
+  const source = Keypair.random().publicKey();
+
+  function unsignedEntry(nonce: bigint): xdr.SorobanAuthorizationEntry {
+    return new xdr.SorobanAuthorizationEntry({
+      credentials: xdr.SorobanCredentials.sorobanCredentialsAddress(
+        new xdr.SorobanAddressCredentials({
+          address: new Address(wallet).toScAddress(),
+          nonce,
+          signatureExpirationLedger: 0,
+          signature: xdr.ScVal.scvVoid(),
+        }),
+      ),
+      rootInvocation: new xdr.SorobanAuthorizedInvocation({
+        function: xdr.SorobanAuthorizedFunction.sorobanAuthorizedFunctionTypeContractFn(
+          new xdr.InvokeContractArgs({
+            contractAddress: new Address(contractId).toScAddress(),
+            functionName: 'open_work',
+            args: [],
+          }),
+        ),
+        subInvocations: [],
+      }),
+    });
+  }
+
+  function signedEntry(entry: xdr.SorobanAuthorizationEntry, until: number): xdr.SorobanAuthorizationEntry {
+    const creds = entry.credentials;
+    if (creds.type !== 'sorobanCredentialsAddress') throw new Error('unexpected credentials');
+    const current = creds.value;
+    return new xdr.SorobanAuthorizationEntry({
+      credentials: xdr.SorobanCredentials.sorobanCredentialsAddress(
+        new xdr.SorobanAddressCredentials({
+          address: current.address,
+          nonce: current.nonce,
+          signatureExpirationLedger: until,
+          signature: nativeToScVal(new Uint8Array(64).fill(9)),
+        }),
+      ),
+      rootInvocation: entry.rootInvocation,
+    });
+  }
+
+  function workVal(): xdr.ScVal {
+    return nativeToScVal({
+      artist: wallet,
+      work_id: `${wallet}/sketch`,
+      medium: nativeToScVal('digital', { type: 'symbol' }),
+      status: [nativeToScVal('InProcess', { type: 'symbol' })],
+      opened_ledger: 10,
+      opened_at: 1_700_000_000,
+      milestone_count: 0,
+    });
+  }
+
+  function success(fee: string, latestLedger: number, auth: xdr.SorobanAuthorizationEntry[]) {
+    return {
+      id: 'sim',
+      latestLedger,
+      events: [],
+      _parsed: true as const,
+      minResourceFee: fee,
+      transactionData: new SorobanDataBuilder().setResourceFee(BigInt(fee)),
+      result: { auth, retval: workVal() },
+    } satisfies rpc.Api.SimulateTransactionSuccessResponse;
+  }
+
+  function setup(options: {
+    authSigner?: (entries: xdr.SorobanAuthorizationEntry[], ctx: { validUntilLedger: number; networkPassphrase: string }) => Promise<xdr.SorobanAuthorizationEntry[]>;
+    enforced?: rpc.Api.SimulateTransactionResponse;
+    signerSecret?: string;
+  }) {
+    const simulations: { tx: import('@stellar/stellar-sdk').Transaction; authMode?: string }[] = [];
+    const submitted: PreparedSorobanCall[] = [];
+    const transport = new SorobanTransport({
+      contractId,
+      network: 'testnet',
+      sourceAccount: source,
+      confirmationAttempts: 0,
+      signerSecret: options.signerSecret,
+      authSigner: options.authSigner,
+      relayer: {
+        async submitSorobanCall(prepared) {
+          submitted.push(prepared);
+          return { hash: 'ab'.repeat(32), status: 'pending' };
+        },
+      },
+      rpc: {
+        async getAccount() {
+          return { accountId: () => source, sequenceNumber: () => '41' };
+        },
+        async simulateTransaction(tx, _resources, authMode) {
+          simulations.push({ tx, authMode });
+          if (simulations.length === 1) return success('1000', 500, [unsignedEntry(7n)]);
+          return options.enforced ?? success('5000', 501, []);
+        },
+      },
+    });
+    return { transport, simulations, submitted };
+  }
+
+  it('signs through the callback, re-simulates in enforcing mode, and submits the signed entries', async () => {
+    let seen: { count: number; ctx: { validUntilLedger: number; networkPassphrase: string } } | undefined;
+    const { transport, simulations, submitted } = setup({
+      async authSigner(entries, ctx) {
+        seen = { count: entries.length, ctx };
+        return entries.map((entry) => signedEntry(entry, ctx.validUntilLedger));
+      },
+    });
+
+    const opened = await transport.openWork({ artist: wallet, workId: 'sketch', medium: 'digital' });
+    expect(opened.work.artist).toBe(wallet);
+    expect(seen).toEqual({ count: 1, ctx: { validUntilLedger: 620, networkPassphrase: Networks.TESTNET } });
+
+    expect(simulations).toHaveLength(2);
+    expect(simulations[0]?.authMode).toBeUndefined();
+    expect(simulations[1]?.authMode).toBe('enforce');
+    const resimulated = simulations[1]?.tx.operations[0];
+    expect(resimulated?.type).toBe('invokeHostFunction');
+    if (resimulated?.type !== 'invokeHostFunction') throw new Error('unreachable');
+    expect(resimulated.auth).toHaveLength(1);
+
+    expect(submitted).toHaveLength(1);
+    const call = submitted[0]!;
+    const auth = (call.authXdr ?? []).map((raw) => xdr.SorobanAuthorizationEntry.fromXDR(raw, 'base64'));
+    expect(auth).toHaveLength(1);
+    const creds = auth[0]!.credentials;
+    if (creds.type !== 'sorobanCredentialsAddress') throw new Error('unexpected credentials');
+    expect(creds.value.signatureExpirationLedger).toBe(620);
+
+    // The envelope takes its resources from the enforcing simulation and keeps
+    // the source sequence + 1, even though the call was built twice.
+    const envelope = TransactionBuilder.fromXDR(call.transactionXdr!, Networks.TESTNET);
+    if (envelope instanceof FeeBumpTransaction) throw new Error('unexpected fee bump');
+    expect(envelope.fee).toBe('5100');
+    expect(envelope.sequence).toBe('42');
+  });
+
+  it('prefers a per-call authSigner over the client signerSecret', async () => {
+    let calls = 0;
+    const { transport, submitted } = setup({ signerSecret: Keypair.random().secret() });
+    await transport.openWork({
+      artist: wallet,
+      workId: 'sketch',
+      medium: 'digital',
+      async authSigner(entries, ctx) {
+        calls += 1;
+        return entries.map((entry) => signedEntry(entry, ctx.validUntilLedger));
+      },
+    });
+    expect(calls).toBe(1);
+    expect(submitted).toHaveLength(1);
+  });
+
+  it('refuses a callback that drops or adds entries, before submitting', async () => {
+    const { transport, simulations, submitted } = setup({
+      async authSigner() {
+        return [];
+      },
+    });
+    await expect(transport.openWork({ artist: wallet, workId: 'sketch', medium: 'digital' })).rejects.toThrow(
+      /authSigner must return 1 entries/,
+    );
+    expect(simulations).toHaveLength(1);
+    expect(submitted).toHaveLength(0);
+  });
+
+  it('surfaces an enforcing-simulation failure as a protocol error and does not submit', async () => {
+    const { transport, submitted } = setup({
+      async authSigner(entries, ctx) {
+        return entries.map((entry) => signedEntry(entry, ctx.validUntilLedger));
+      },
+      enforced: {
+        id: 'sim',
+        latestLedger: 501,
+        events: [],
+        _parsed: true,
+        error: 'HostError: Error(Contract, #4)',
+      },
+    });
+    await expect(transport.openWork({ artist: wallet, workId: 'sketch', medium: 'digital' })).rejects.toMatchObject({
+      code: 'Unauthorized',
+    });
+    expect(submitted).toHaveLength(0);
+  });
+
+  it('propagates a rejection from the signer unchanged', async () => {
+    const cancelled = new Error('The user cancelled the passkey prompt');
+    const { transport, submitted } = setup({
+      async authSigner() {
+        throw cancelled;
+      },
+    });
+    await expect(transport.openWork({ artist: wallet, workId: 'sketch', medium: 'digital' })).rejects.toBe(cancelled);
+    expect(submitted).toHaveLength(0);
+  });
+
+  it('passes authSigner from HissekiClient config through to the transport', async () => {
+    let calls = 0;
+    const client = new HissekiClient({
+      contractId,
+      network: 'testnet',
+      async authSigner(entries) {
+        calls += 1;
+        return entries;
+      },
+      relayer: {
+        async submitSorobanCall() {
+          return { hash: 'cd'.repeat(32), status: 'pending' };
+        },
+      },
+    });
+    const transport = client.transport as SorobanTransport;
+    expect(transport).toBeInstanceOf(SorobanTransport);
+    // Reach the private field through the public signing path: an unresolvable
+    // RPC fails before signing, so assert on the stored default instead.
+    expect((transport as unknown as { authSigner?: unknown }).authSigner).toBeTypeOf('function');
+    expect(calls).toBe(0);
+  });
+});
+
+describe('OpenZeppelin Channels response envelope', () => {
+  const prepared: PreparedSorobanCall = {
+    method: 'open_work',
+    contractId: 'C'.repeat(56),
+    network: 'testnet',
+    networkPassphrase: Networks.TESTNET,
+    rpcUrl: 'https://soroban-testnet.stellar.org',
+    funcXdr: 'FUNC',
+    authXdr: ['AUTH'],
+  };
+
+  function adapter(status: number, body: unknown) {
+    return new OpenZeppelinRelayerAdapter({
+      apiKey: 'test-key',
+      fetchImpl: async () => new Response(JSON.stringify(body), { status }),
+    });
+  }
+
+  it('reads hash and status from { success, data }', async () => {
+    const result = await adapter(200, {
+      success: true,
+      data: { hash: 'ef'.repeat(32), status: 'confirmed', transactionId: 'tx-1' },
+    }).submitSorobanCall(prepared);
+    expect(result.hash).toBe('ef'.repeat(32));
+    expect(result.status).toBe('success');
+  });
+
+  it('rejects success: false and maps a Hisseki contract error from the details', async () => {
+    await expect(
+      adapter(200, {
+        success: false,
+        error: 'Relayer execution failed',
+        data: { details: { message: 'HostError: Error(Contract, #3)' } },
+      }).submitSorobanCall(prepared),
+    ).rejects.toMatchObject({ code: 'WorkAlreadySealed' });
+    await expect(
+      adapter(400, { success: false, error: 'Invalid `func` or `auth` encoding' }).submitSorobanCall(prepared),
+    ).rejects.toThrow(/HTTP 400/);
   });
 });

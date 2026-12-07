@@ -15,7 +15,9 @@
     "@hisseki/sdk": "0.1.0",
     "@supabase/supabase-js": "2.120.0",
     "@supabase/ssr": "0.12.7",
-    "qrcode": "1.5.4"
+    "qrcode": "1.5.4",
+    "passkey-kit": "0.20.1",
+    "@stellar/stellar-sdk": "16.4.1"
   },
   "devDependencies": {
     "@tailwindcss/turbopack": "4.3.3",

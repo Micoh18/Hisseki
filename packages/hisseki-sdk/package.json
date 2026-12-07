@@ -10,6 +10,10 @@
     ".": {
       "types": "./dist/index.d.ts",
       "import": "./dist/index.js"
+    },
+    "./stellar": {
+      "types": "./dist/stellar.d.ts",
+      "import": "./dist/stellar.js"
     }
   },
   "files": [
