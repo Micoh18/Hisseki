@@ -14,6 +14,22 @@ export function formatLedgerTime(unixSeconds: number): string {
   return `${DATE_TIME.format(new Date(unixSeconds * 1000))} UTC`;
 }
 
+const SHORT_DATE_TIME = new Intl.DateTimeFormat("en-GB", {
+  day: "2-digit",
+  month: "short",
+  hour: "2-digit",
+  minute: "2-digit",
+  hour12: false,
+  timeZone: "UTC",
+});
+
+/** Compact ledger time for narrow rows: "06 Dec · 21:37 UTC". */
+export function formatShortLedgerTime(unixSeconds: number): string {
+  const parts = SHORT_DATE_TIME.formatToParts(new Date(unixSeconds * 1000));
+  const get = (type: Intl.DateTimeFormatPartTypes) => parts.find((part) => part.type === type)?.value ?? "";
+  return `${get("day")} ${get("month")} · ${get("hour")}:${get("minute")} UTC`;
+}
+
 /** Compact gap between two milestones: "+26 h", "+3 days", "+2 d 8 h". */
 export function formatGap(seconds: number): string {
   const s = Math.max(0, Math.floor(seconds));
@@ -39,8 +55,23 @@ export function formatSpan(seconds: number): { value: string; unit: string } {
     const hours = Math.round(s / 3_600);
     return { value: String(hours), unit: hours === 1 ? "hour" : "hours" };
   }
-  const minutes = Math.max(1, Math.round(s / 60));
-  return { value: String(minutes), unit: minutes === 1 ? "minute" : "minutes" };
+  if (s >= 60) {
+    const minutes = Math.round(s / 60);
+    return { value: String(minutes), unit: minutes === 1 ? "minute" : "minutes" };
+  }
+  return { value: String(s), unit: s === 1 ? "second" : "seconds" };
+}
+
+/** "3 milestones · 4 days": the backing shown next to the seal, everywhere. */
+export function formatBacking(milestones: number, spanSeconds: number): string {
+  if (spanSeconds <= 0) return `${milestones} ${milestones === 1 ? "milestone" : "milestones"} · just started`;
+  const span = formatSpan(spanSeconds);
+  return `${milestones} ${milestones === 1 ? "milestone" : "milestones"} · ${span.value} ${span.unit}`;
+}
+
+/** ISO-like UTC stamp for audit tables: 2026-12-08 10:42:17 UTC. */
+export function formatUtc(unixSeconds: number): string {
+  return `${new Date(unixSeconds * 1000).toISOString().slice(0, 19).replace("T", " ")} UTC`;
 }
 
 /** 9f2c41d0a8e3…b7e41a3c */

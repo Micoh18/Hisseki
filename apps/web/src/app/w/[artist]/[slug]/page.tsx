@@ -1,182 +1,199 @@
 import type { Metadata } from "next";
-import { notFound } from "next/navigation";
-import { Suspense } from "react";
-import { Lockup, SealedBadge } from "@/components/ui/brand";
+import { Lockup, Seal, SealedBadge } from "@/components/ui/brand";
+import { CopyPill } from "@/components/ui/copy-button";
 import { Icon } from "@/components/ui/icon";
-import { InProcessPill, SealedPill } from "@/components/ui/pills";
-import { Gallery, type GalleryMarker } from "@/components/verification/gallery";
+import { InProcessPill, NeutralPill, SealedPill } from "@/components/ui/pills";
+import { Disclosure } from "@/components/verification/disclosure";
+import { GalleryProvider, GalleryStage, TimelapseControls, type GalleryMarker } from "@/components/verification/gallery";
 import { ProcessTimeline } from "@/components/verification/process-timeline";
-import { SealCard } from "@/components/verification/seal-card";
+import { QrButton } from "@/components/verification/qr-tools";
+import { ReportSlot } from "@/components/verification/report-slot";
+import { ShareCard } from "@/components/verification/share-card";
+import { StellarRecords, type StellarRecord } from "@/components/verification/stellar-records";
+import { WhatHissekiVerifies } from "@/components/verification/what-hisseki-verifies";
 import { siteUrl } from "@/lib/env";
-import { formatMedium, formatSpan, milestoneTitle, shortAddress } from "@/lib/format";
-import { lookupWork, networkLabel } from "@/lib/hisseki";
-import { lookupOffchainWork } from "@/lib/offchain";
-import { buildVerificationView, type VerificationView } from "@/lib/verification-view";
+import { formatBacking, formatMedium, formatSpan, milestoneTitle, shortAddress, shortHash } from "@/lib/format";
+import { ledgerUrl, networkLabel } from "@/lib/hisseki";
+import type { VerificationView } from "@/lib/verification-view";
+import { SAMPLE_WORK, loadVerification, publicPath, readParams } from "./load";
 
-type Params = { artist: string; slug: string };
+/**
+ * The whole page is served from static output: a work seen for the first time
+ * is prerendered on that request, which is what lets a missing work answer a
+ * real 404 (see load.ts). Data refreshes through the "minutes" cache profile.
+ */
+export const ensureStatic = "navigation";
 
-function decodeSegment(value: string): string {
-  try {
-    return decodeURIComponent(value);
-  } catch {
-    return value;
-  }
-}
-
-async function readParams(params: Promise<Params>) {
-  const raw = await params;
-  return { artist: decodeSegment(raw.artist), slug: decodeSegment(raw.slug) };
-}
-
-async function loadView(artist: string, slug: string): Promise<VerificationView> {
-  const [chain, offchain] = await Promise.all([lookupWork(artist, slug), lookupOffchainWork(artist, slug)]);
-  if (chain.kind !== "found") notFound();
-  if (offchain.kind === "found" && offchain.work.moderation === "hidden") notFound();
-  return buildVerificationView(chain.timeline, artist, slug, offchain);
-}
-
-function publicPath(artist: string, slug: string) {
-  return `/w/${artist}/${encodeURIComponent(slug)}`;
+export async function generateStaticParams() {
+  return [SAMPLE_WORK];
 }
 
 export async function generateMetadata({ params }: PageProps<"/w/[artist]/[slug]">): Promise<Metadata> {
   const { artist, slug } = await readParams(params);
-  const offchain = await lookupOffchainWork(artist, slug).catch(() => null);
-  const title = offchain?.kind === "found" && offchain.work.title ? offchain.work.title : "Verified creative process";
+  const view = await loadVerification(artist, slug);
+  const state = workState(view);
+  const title = view.title ?? "Verified creative process";
+  const backing = formatBacking(view.milestoneCount, view.spanSeconds);
+  const lead =
+    state === "sealed" || state === "under_review"
+      ? `Sealed by Hisseki · ${backing}`
+      : state === "withdrawn"
+        ? `Seal withdrawn by Hisseki moderation · ${backing}`
+        : `In process · ${backing} so far`;
+  const description = `${lead}, anchored on ${networkLabel(view.network)}. Verify it without an account or wallet.`;
   return {
     title,
-    description: "A human creative process anchored on Stellar. Verify it without an account or wallet.",
+    description,
     alternates: { canonical: publicPath(artist, slug) },
+    openGraph: { title, description, type: "article", url: publicPath(artist, slug), siteName: "Hisseki" },
+    twitter: { card: "summary_large_image", title, description },
   };
 }
 
-export default function VerificationPage({ params }: PageProps<"/w/[artist]/[slug]">) {
-  return (
-    <div className="flex min-h-full flex-col bg-archive">
-      <Suspense fallback={<PageSkeleton />}>
-        <Verification params={params} />
-      </Suspense>
-    </div>
-  );
+type WorkState = "in_process" | "sealed" | "under_review" | "withdrawn";
+
+function workState(view: VerificationView): WorkState {
+  if (view.status !== "sealed") return "in_process";
+  if (view.moderation === "revoked") return "withdrawn";
+  if (view.moderation === "under_review") return "under_review";
+  return "sealed";
 }
 
-async function Verification({ params }: { params: Promise<Params> }) {
+export default async function VerificationPage({ params }: PageProps<"/w/[artist]/[slug]">) {
   const { artist, slug } = await readParams(params);
-  const view = await loadView(artist, slug);
+  const view = await loadVerification(artist, slug);
+
+  const state = workState(view);
+  const sealed = state === "sealed" || state === "under_review";
   const path = publicPath(artist, slug);
   const url = `${siteUrl()}${path}`;
-  const sealed = view.status === "sealed" && view.moderation !== "revoked";
   const title = view.title ?? "Untitled";
-  const milestoneCount = view.entries.filter((entry) => entry.kind === "milestone").length;
-  const span = formatSpan(view.spanSeconds);
 
   const markers: GalleryMarker[] = view.entries
     .filter((entry) => entry.marker)
     .map((entry) => ({
       ordinal: entry.ordinal,
-      label: milestoneTitle(entry.label),
+      label: entry.kind === "seal" ? "Seal" : milestoneTitle(entry.label),
       atSeconds: entry.marker!.atSeconds,
       isSeal: entry.kind === "seal",
     }));
 
   return (
-    <>
-      <header className="flex items-center justify-between gap-4 border-b border-hairline px-6 py-4 lg:px-12">
-        <Lockup />
-        <div className="flex items-center gap-3">
-          <div className="hidden items-center gap-2 rounded-full border border-hairline bg-canvas py-1 pr-3 pl-2 sm:flex">
-            {sealed ? <SealedPill /> : <InProcessPill />}
-            <span className="text-label-s text-muted" aria-hidden>
+    <div className="flex min-h-full flex-col bg-archive">
+      <header className="flex items-center justify-between gap-3 border-b border-hairline px-6 py-3.5 lg:px-12 lg:py-4">
+        <span className="lg:hidden">
+          <Lockup tagline={false} size={28} />
+        </span>
+        <span className="hidden lg:block">
+          <Lockup />
+        </span>
+        <div className="flex items-center gap-2 lg:gap-3">
+          <div className="flex items-center gap-2 rounded-full lg:border lg:border-hairline lg:bg-canvas lg:py-1 lg:pr-3 lg:pl-2">
+            <StatePill state={state} />
+            <span className="hidden text-label-s text-secondary lg:inline" aria-hidden>
               ·
             </span>
             <a
               href={view.contractUrl}
               target="_blank"
               rel="noopener noreferrer"
-              className="inline-flex items-center gap-1 text-label-s text-verified hover:underline"
+              className="hidden items-center gap-1 text-label-s text-verified hover:underline lg:inline-flex"
             >
               <Icon name="shield-check" size={14} />
               Verified on Stellar
-              <Icon name="external-link" size={12} />
+              <Icon name="external-link" size={12} label="opens Stellar Expert in a new tab" />
             </a>
           </div>
-          <a
-            href="#share"
-            className="inline-flex items-center gap-2 rounded-sm border border-strong bg-canvas px-4 py-2 text-label-m text-ink hover:bg-subtle"
-          >
-            <Icon name="qr-code" size={18} />
-            <span className="hidden sm:inline">QR / Share</span>
-          </a>
+          <QrButton variant="header" />
         </div>
       </header>
 
-      <ModerationBanner moderation={view.moderation} />
+      <ModerationBanner state={state} />
 
-      <main className="mx-auto grid w-full max-w-[1440px] gap-10 px-6 py-8 lg:grid-cols-[minmax(0,784fr)_minmax(0,520fr)] lg:px-12">
-        <Gallery
-          routeLabel={`${new URL(siteUrl()).host}/w/${shortAddress(artist)}/${slug}`}
-          title={title}
-          image={view.heroImage ? { url: view.heroImage.url, width: view.heroImage.width, height: view.heroImage.height } : null}
-          timelapseUrl={view.timelapse?.url ?? null}
-          timelapseHash={view.timelapseHash}
-          sealed={view.status === "sealed"}
-          markers={markers}
-        />
+      <GalleryProvider
+        title={title}
+        image={view.heroImage ? { url: view.heroImage.url, width: view.heroImage.width, height: view.heroImage.height } : null}
+        timelapseUrl={view.timelapse?.url ?? null}
+        timelapseHash={view.timelapseHash}
+        sealed={view.status === "sealed"}
+        markers={markers}
+      >
+        <main className="mx-auto flex w-full max-w-[1440px] flex-col gap-8 px-6 pt-5 pb-6 lg:gap-10 lg:px-12 lg:py-8">
+          <div className="grid gap-4 lg:grid-cols-[minmax(0,784fr)_minmax(0,520fr)] lg:gap-10">
+            <div className="flex min-w-0 flex-col gap-4">
+              <GalleryStage routeLabel={`${new URL(siteUrl()).host}/w/${shortAddress(artist)}/${slug}`} />
+              <TimelapseControls className="hidden lg:flex" />
+            </div>
 
-        <section className="flex min-w-0 flex-col gap-4" aria-labelledby="work-title">
-          <div className="flex flex-col gap-2">
-            <p className="text-overline text-muted">Proof of human process · Artwork record</p>
-            <h1 id="work-title" className="text-display-l break-words text-ink">
-              {title}
-            </h1>
-            <ArtistLine view={view} />
+            <div className="flex min-w-0 flex-col gap-4">
+              <div className="flex flex-col gap-1 lg:gap-2">
+                <p className="hidden text-overline text-secondary lg:block">Proof of human process · Artwork record</p>
+                <h1 className="text-display-m break-words text-ink lg:text-display-l">{title}</h1>
+                <ArtistLine view={view} />
+              </div>
+
+              <Backing view={view} state={state} />
+
+              <TimelapseControls className="lg:hidden" />
+
+              <div className="pt-1.5 lg:pt-0">
+                <ProcessTimeline entries={view.entries} sealWithdrawn={state === "withdrawn"} />
+              </div>
+
+              <div className="flex flex-col gap-3 lg:hidden">
+                <StellarPanel view={view} />
+                <WhatHissekiVerifies />
+              </div>
+
+              <ShareCard url={url} slug={slug} title={title} sealed={sealed} explorerUrl={view.contractUrl}>
+                <ReportSlot artist={artist} slug={slug} />
+              </ShareCard>
+
+              <OffchainNote view={view} />
+
+              <footer className="flex flex-col items-center gap-1.5 pt-1 lg:flex-row lg:justify-between lg:pt-0">
+                {sealed ? <SealedBadge /> : <span className="hidden lg:block" />}
+                <span className="text-center text-mono-s text-secondary">
+                  Anchored on {networkLabel(view.network)} · protocol hisseki/v0
+                </span>
+              </footer>
+            </div>
           </div>
 
-          <dl className="grid grid-cols-3 overflow-hidden rounded-md border border-hairline bg-canvas">
-            <Metric value={String(milestoneCount)} unit={milestoneCount === 1 ? "milestone" : "milestones"} caption="verified" />
-            <Metric value={span.value} unit={span.unit} caption="of process" divider />
-            <Metric
-              value={String(view.distinctLedgers)}
-              unit={view.distinctLedgers === 1 ? "ledger" : "ledgers"}
-              caption="on Stellar"
-              divider
-            />
-          </dl>
-
-          <ProcessTimeline entries={view.entries} />
-
-          <Suspense fallback={<div className="h-32 rounded-md border border-hairline bg-canvas" />}>
-            <SealCard url={url} sealed={sealed} />
-          </Suspense>
-
-          <footer className="flex flex-wrap items-center justify-between gap-3">
-            {sealed ? <SealedBadge /> : <span />}
-            <span className="text-mono-s text-muted">
-              Anchored on {networkLabel(view.network)} · protocol hisseki/v0
-            </span>
-          </footer>
-
-          {!view.registeredInStudio && view.offchainAvailable && (
-            <p className="text-body-s text-muted">
-              This work was opened directly on the Hisseki protocol, so no title or files were published with it.
-            </p>
-          )}
-        </section>
-      </main>
-    </>
+          <div className="hidden flex-col gap-3 lg:flex">
+            <StellarPanel view={view} />
+            <WhatHissekiVerifies />
+          </div>
+        </main>
+      </GalleryProvider>
+    </div>
   );
+}
+
+function StatePill({ state }: { state: WorkState }) {
+  switch (state) {
+    case "sealed":
+    case "under_review":
+      return <SealedPill />;
+    case "withdrawn":
+      return <NeutralPill>Seal withdrawn</NeutralPill>;
+    case "in_process":
+      return <InProcessPill />;
+  }
 }
 
 function ArtistLine({ view }: { view: VerificationView }) {
   const name = view.artistAlias ?? shortAddress(view.artist);
   return (
-    <div className="flex flex-wrap items-center gap-2">
-      <span className="flex size-6 items-center justify-center rounded-full bg-ink text-label-s text-on-ink" aria-hidden>
+    <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
+      <span className="hidden size-6 items-center justify-center rounded-full bg-ink text-label-s text-on-ink lg:flex" aria-hidden>
         {name.charAt(0).toUpperCase()}
       </span>
-      <span className="text-label-m text-ink">{name}</span>
-      {view.artistHandle && <span className="text-mono-s text-muted">@{view.artistHandle}</span>}
-      <span className="text-body-s text-muted" aria-hidden>
+      <span className="text-body-s text-secondary lg:text-label-m lg:text-ink" title={view.artistAlias ? undefined : view.artist}>
+        {name}
+      </span>
+      {view.artistHandle && <span className="text-body-s text-secondary lg:text-mono-s lg:text-secondary">@{view.artistHandle}</span>}
+      <span className="text-body-s text-secondary" aria-hidden>
         ·
       </span>
       <span className="text-body-s text-secondary">{formatMedium(view.medium)}</span>
@@ -184,52 +201,162 @@ function ArtistLine({ view }: { view: VerificationView }) {
   );
 }
 
+/**
+ * The seal never stands alone: it is always shown with the record that backs
+ * it, "N milestones · N days". Mobile: one pill (Figma 18:729). Desktop: the
+ * three-metric strip (Figma 16:575).
+ */
+function Backing({ view, state }: { view: VerificationView; state: WorkState }) {
+  const span = formatSpan(view.spanSeconds);
+  const ledgers = `${view.distinctLedgers} ${view.distinctLedgers === 1 ? "ledger" : "ledgers"}`;
+  const milestones = `${view.milestoneCount} ${view.milestoneCount === 1 ? "milestone" : "milestones"}`;
+  const sealed = state === "sealed" || state === "under_review";
+
+  return (
+    <>
+      <div className="flex flex-col items-start gap-3 lg:hidden">
+        <p className="flex w-full items-center justify-center gap-2 rounded-full border border-hairline bg-canvas px-3 py-2.5 text-center text-mono-s text-ink">
+          {sealed && <Seal size={16} />}
+          <span>
+            {milestones} · {view.spanSeconds > 0 ? `${span.value} ${span.unit}` : "just started"} · {ledgers}
+          </span>
+        </p>
+        <a
+          href={view.contractUrl}
+          target="_blank"
+          rel="noopener noreferrer"
+          className="inline-flex items-center gap-1 rounded-full bg-verified-tint px-3 py-1 text-label-s text-verified"
+        >
+          <Icon name="shield-check" size={14} />
+          {state === "in_process" ? "Recorded on Stellar" : "Verified on Stellar"}
+          <Icon name="external-link" size={12} label="opens Stellar Expert in a new tab" />
+        </a>
+      </div>
+
+      <dl className="hidden grid-cols-3 overflow-hidden rounded-md border border-hairline bg-canvas lg:grid">
+        <Metric value={String(view.milestoneCount)} unit={view.milestoneCount === 1 ? "milestone" : "milestones"} caption={state === "in_process" ? "so far" : "verified"} />
+        {view.spanSeconds > 0 ? (
+          <Metric value={span.value} unit={span.unit} caption="of process" divider />
+        ) : (
+          <Metric value="Just" unit="started" caption="one milestone so far" divider />
+        )}
+        <Metric value={String(view.distinctLedgers)} unit={view.distinctLedgers === 1 ? "ledger" : "ledgers"} caption="on Stellar" divider />
+      </dl>
+    </>
+  );
+}
+
 function Metric({ value, unit, caption, divider }: { value: string; unit: string; caption: string; divider?: boolean }) {
   return (
-    <div className={`flex min-w-0 flex-col px-4 py-3 ${divider ? "border-l border-hairline" : ""}`}>
-      <dt className="sr-only">{caption}</dt>
-      <dd className="text-display-m text-ink">
+    <div className={`flex min-w-0 flex-col-reverse px-4 py-3 ${divider ? "border-l border-hairline" : ""}`}>
+      <dt className="text-body-s text-secondary">{caption}</dt>
+      <dd className="text-display-m truncate text-ink">
         {value} {unit}
       </dd>
-      <dd className="text-body-s text-secondary">{caption}</dd>
     </div>
   );
 }
 
-function ModerationBanner({ moderation }: { moderation: VerificationView["moderation"] }) {
-  if (moderation === "under_review") {
+function StellarPanel({ view }: { view: VerificationView }) {
+  const records: StellarRecord[] = view.entries.map((entry) => ({
+    step: entry.kind === "seal" ? `M${entry.ordinal} · Seal` : `M${entry.ordinal} · ${milestoneTitle(entry.label)}`,
+    challengeCode: entry.challengeCode,
+    challengeId: entry.challengeId,
+    salt: entry.salt,
+    issuedLedger: entry.issuedLedger,
+    issuedAt: entry.issuedAt,
+    recordedLedger: entry.ledger,
+    recordedAt: entry.timestamp,
+    issuedLedgerUrl: ledgerUrl(view.network, entry.issuedLedger),
+    recordedLedgerUrl: entry.ledgerUrl,
+    hashes: entry.hashes,
+  }));
+  const hasSeal = view.entries.some((entry) => entry.kind === "seal");
+  const summary = `${view.milestoneCount} ${view.milestoneCount === 1 ? "milestone" : "milestones"}${hasSeal ? " + seal" : ""}`;
+
+  return (
+    <Disclosure
+      title="Verified on Stellar"
+      aside={
+        <>
+          <span className="hidden items-center gap-1 text-label-s text-verified sm:inline-flex">
+            <Icon name="check" size={12} />
+            {summary}
+          </span>
+          {view.network !== "mainnet" && <NeutralPill>{networkLabel(view.network).replace("Stellar ", "")}</NeutralPill>}
+        </>
+      }
+    >
+      <div className="flex flex-col gap-4">
+        <p className="text-body-s text-secondary">
+          Everything below is read from the Hisseki contract on {networkLabel(view.network)}
+          {view.network === "testnet" ? ", Stellar's public test network" : ""}. Each row is one transaction the artist
+          signed; the explorer links let you check it without trusting this page.
+        </p>
+        <dl className="grid gap-x-4 gap-y-2 sm:grid-cols-[auto_minmax(0,1fr)] sm:items-center">
+          <dt className="text-label-s text-secondary">Contract</dt>
+          <dd className="flex flex-wrap items-center gap-2">
+            <CopyPill value={view.contractId} display={shortHash(view.contractId, 10, 6)} label="contract id" />
+            <a
+              href={view.contractUrl}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="inline-flex items-center gap-1 text-label-s text-secondary hover:text-ink hover:underline"
+            >
+              Stellar Expert
+              <Icon name="external-link" size={12} label="opens in a new tab" />
+            </a>
+          </dd>
+          <dt className="text-label-s text-secondary">Work id</dt>
+          <dd className="min-w-0">
+            <CopyPill value={view.workId} display={`${shortAddress(view.artist)}/${view.slug}`} label="work id" />
+          </dd>
+        </dl>
+        {records.length === 0 ? (
+          <p className="text-body-s text-secondary">No milestone has been recorded yet.</p>
+        ) : (
+          <StellarRecords workId={view.workId} contractId={view.contractId} records={records} />
+        )}
+      </div>
+    </Disclosure>
+  );
+}
+
+function ModerationBanner({ state }: { state: WorkState }) {
+  if (state === "under_review") {
     return (
       <div role="status" className="border-b border-hairline bg-review-tint px-6 py-3 text-body-s text-review lg:px-12">
-        <strong className="font-semibold">Under review.</strong> A moderator is checking reports about this work. The on-chain record below is unchanged.
+        <strong className="font-semibold">Under review.</strong> A moderator is checking reports about this work. The on-chain
+        record below is unchanged, and the seal stands until a decision is made.
       </div>
     );
   }
-  if (moderation === "revoked") {
+  if (state === "withdrawn") {
     return (
-      <div role="status" className="border-b border-hairline bg-vermilion-tint px-6 py-3 text-body-s text-vermilion lg:px-12">
-        <strong className="font-semibold">Seal withdrawn by Hisseki moderation.</strong> Stellar is immutable, so the on-chain evidence stays visible, but Hisseki no longer vouches for this process.
+      <div role="status" className="border-b border-hairline bg-subtle px-6 py-3 text-body-s text-ink lg:px-12">
+        <strong className="font-semibold">Seal withdrawn by Hisseki moderation.</strong> Stellar is immutable, so the on-chain
+        evidence stays visible, but Hisseki no longer vouches for this process.
       </div>
     );
   }
   return null;
 }
 
-function PageSkeleton() {
-  return (
-    <div className="animate-pulse" aria-busy="true" aria-label="Reading the record from Stellar">
-      <div className="flex items-center justify-between border-b border-hairline px-6 py-4 lg:px-12">
-        <Lockup />
-      </div>
-      <div className="mx-auto grid w-full max-w-[1440px] gap-10 px-6 py-8 lg:grid-cols-[minmax(0,784fr)_minmax(0,520fr)] lg:px-12">
-        <div className="aspect-[784/776] rounded-md border border-hairline bg-canvas" />
-        <div className="flex flex-col gap-4">
-          <div className="h-4 w-48 rounded-xs bg-subtle" />
-          <div className="h-12 w-3/4 rounded-xs bg-subtle" />
-          <div className="h-20 rounded-md border border-hairline bg-canvas" />
-          <div className="h-40 rounded-md border border-hairline bg-canvas" />
-          <div className="h-40 rounded-md border border-hairline bg-canvas" />
-        </div>
-      </div>
-    </div>
-  );
+function OffchainNote({ view }: { view: VerificationView }) {
+  if (!view.offchainAvailable) {
+    return (
+      <p className="text-body-s text-secondary">
+        Published files are unavailable right now. The on-chain record above is complete and read live from Stellar.
+      </p>
+    );
+  }
+  if (!view.registeredInStudio) {
+    return (
+      <p className="text-body-s text-secondary">
+        This work was opened directly on the Hisseki protocol, so no title or files were published with it. The on-chain
+        record above is complete.
+      </p>
+    );
+  }
+  return null;
 }
