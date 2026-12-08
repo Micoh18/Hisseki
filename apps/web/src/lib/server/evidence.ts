@@ -146,9 +146,29 @@ export async function digestStoredObject(path: string, maxBytes: number): Promis
   };
 }
 
-/** Best-effort delete. A leftover is caught by the orphan sweep (supabase/scripts/cleanup-orphans.mjs). */
-export async function deleteStoredObject(path: string): Promise<void> {
-  const { error } = await serviceSupabase().storage.from(EVIDENCE_BUCKET).remove([path]);
+/**
+ * Best-effort delete of an uploaded object that failed verification. It never
+ * deletes an object an evidence row points at, and when that cannot be read it
+ * deletes nothing. A leftover is caught by the orphan sweep.
+ *
+ * The check and the delete are two calls. That is safe here because every
+ * caller rejects for a reason that holds for the stored bytes themselves
+ * (wrong type, too large, digest not anchored) or for a slot taken by another
+ * path, so no concurrent request can register this path in between.
+ */
+export async function deleteUnlessRegistered(path: string): Promise<void> {
+  const supabase = serviceSupabase();
+  const { data, error: readError } = await supabase
+    .from("evidence_files")
+    .select("id")
+    .eq("storage_path", path)
+    .maybeSingle();
+  if (readError) {
+    console.error("[api] evidence delete skipped, registration unknown:", readError.message);
+    return;
+  }
+  if (data) return;
+  const { error } = await supabase.storage.from(EVIDENCE_BUCKET).remove([path]);
   if (error) console.error("[api] evidence delete failed:", error.message);
 }
 
