@@ -9,6 +9,6 @@
     "build:sdk": "npm run build -w @hisseki/sdk",
     "dev": "npm run build:sdk && npm run dev -w web",
     "build": "npm run build:sdk && npm run build -w web",
-    "test": "npm test -w @hisseki/sdk"
+    "test": "npm test -w @hisseki/sdk && npm test -w web"
   }
 }
