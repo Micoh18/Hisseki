@@ -29,9 +29,12 @@ import { MIN_MILESTONES_TO_SEAL, issueChallengeWatched, readTimeline, settleWrit
 import { UNCONFIRMED_WRITE, artistMessage, isCancelled, isRefusal, logFailure } from "../../../_lib/errors";
 import { UNPUBLISHABLE_IMAGE, UNPUBLISHABLE_VIDEO, isPublishable } from "../../../_lib/sniff";
 import {
+  FILE_NOT_KEPT,
   clearChallenge,
   clearSealDraft,
   keepFile,
+  keptKeys,
+  localFileKey,
   loadSealDraft,
   localFiles,
   saveChallenge,
@@ -114,6 +117,23 @@ function SealReady({ session, slug, workId, timeline, files, local, reload }: Re
   const [error, setError] = useState<string | null>(null);
   const [replaceExport, setReplaceExport] = useState(false);
   const [replaceTimelapse, setReplaceTimelapse] = useState(false);
+  // Keys of the files this device really holds. Sealing anchors hashes for
+  // good, so it waits until the files to publish afterwards are on the device.
+  const [kept, setKept] = useState<Set<string>>(() => new Set(local.map((file) => file.key)));
+  const refreshKept = async () => {
+    const keys = await keptKeys(workId);
+    setKept(keys);
+    return keys;
+  };
+  useEffect(() => {
+    let cancelled = false;
+    void keptKeys(workId).then((keys) => {
+      if (!cancelled) setKept(keys);
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, [workId]);
 
   const code = live?.challenge.code ?? null;
   const expired = !!live && now !== null && now >= live.challenge.expiresAt;
@@ -156,7 +176,7 @@ function SealReady({ session, slug, workId, timeline, files, local, reload }: Re
       return;
     }
     setError(null);
-    await keepFile({
+    const stored = await keepFile({
       workId,
       kind: "final_export",
       sha256: file.sha256,
@@ -166,6 +186,11 @@ function SealReady({ session, slug, workId, timeline, files, local, reload }: Re
       width: file.width,
       height: file.height,
     });
+    const keys = await refreshKept();
+    if (!stored || !keys.has(localFileKey(workId, "final_export", file.sha256))) {
+      setError(FILE_NOT_KEPT);
+      return;
+    }
     update({ exportSha: file.sha256, exportCode: code, exportName: file.file.name, exportWidth: file.width, exportHeight: file.height });
     setReplaceExport(false);
   };
@@ -176,7 +201,7 @@ function SealReady({ session, slug, workId, timeline, files, local, reload }: Re
       return;
     }
     setError(null);
-    await keepFile({
+    const stored = await keepFile({
       workId,
       kind: "timelapse",
       sha256: file.sha256,
@@ -186,6 +211,11 @@ function SealReady({ session, slug, workId, timeline, files, local, reload }: Re
       width: file.width,
       height: file.height,
     });
+    const keys = await refreshKept();
+    if (!stored || !keys.has(localFileKey(workId, "timelapse", file.sha256))) {
+      setError(FILE_NOT_KEPT);
+      return;
+    }
     setTimelapseBlob(file.file);
     update({ timelapseSha: file.sha256, timelapseName: file.file.name, durationSeconds: file.durationSeconds, markers: [] });
     setReplaceTimelapse(false);
@@ -198,6 +228,15 @@ function SealReady({ session, slug, workId, timeline, files, local, reload }: Re
 
   const seal = async () => {
     if (!live || !exportReady || !draft.exportSha) return;
+    // Re-check right before the irreversible write: storage can be cleared meanwhile.
+    const keys = await refreshKept();
+    if (
+      !keys.has(localFileKey(workId, "final_export", draft.exportSha)) ||
+      (hasTimelapse && draft.timelapseSha && !keys.has(localFileKey(workId, "timelapse", draft.timelapseSha)))
+    ) {
+      setError(FILE_NOT_KEPT);
+      return;
+    }
     const exportSha = draft.exportSha;
     const timelapseSha = hasTimelapse ? draft.timelapseSha : undefined;
     setSealing("sealing");
@@ -278,7 +317,10 @@ function SealReady({ session, slug, workId, timeline, files, local, reload }: Re
 
   const span = spanText(timeline, now);
   const busy = sealing !== "idle";
-  const canSeal = !!live && !expired && exportReady && !busy;
+  const exportKept = !!draft.exportSha && kept.has(localFileKey(workId, "final_export", draft.exportSha));
+  const timelapseKept = !hasTimelapse || kept.has(localFileKey(workId, "timelapse", draft.timelapseSha!));
+  const filesMissing = exportReady && (!exportKept || !timelapseKept);
+  const canSeal = !!live && !expired && exportReady && !filesMissing && !busy;
 
   return (
     <StudioPage>
@@ -415,6 +457,12 @@ function SealReady({ session, slug, workId, timeline, files, local, reload }: Re
           <p className="text-body-s text-secondary">
             Sealing closes the record for good: no more milestones can be added. You confirm once on your device.
           </p>
+          {filesMissing && (
+            <p role="alert" className="text-body-s text-error">
+              {!exportKept ? "The final export" : "The timelapse"} is no longer on this device. Choose it again before
+              sealing: Hisseki publishes it right after the seal.
+            </p>
+          )}
           <Button kind="vermilion" size="l" icon="check" onClick={() => void seal()} disabled={!canSeal} className="w-full">
             {sealing === "sealing" ? "Sealing…" : sealing === "publishing" ? "Publishing your files…" : "Seal my work"}
           </Button>

@@ -2,11 +2,12 @@
  * Contract A — the artist wallet. Browser only: every function needs WebAuthn
  * and `localStorage`. See ./README.md.
  */
-import { HissekiClient } from "@hisseki/sdk";
-import type { CreateWalletResult } from "passkey-kit";
+import { HissekiClient, HissekiProtocolError } from "@hisseki/sdk";
+import type { CreateWalletResult, PasskeyKit } from "passkey-kit";
 import { PASSKEY_APP_NAME, walletConfig } from "./config";
 import { WalletError, assertPasskeySupport, toWalletError } from "./errors";
 import { attachWallet, getKit } from "./kit";
+import { clearPending, findDeployment, isPendingExpired, pendingAsCreated, readPending, savePending, type PendingCreation } from "./recover";
 import { BrowserRelayAdapter, relay } from "./relay-client";
 import { clearSession, knownAlias, readSession, writeSession, type WalletSession } from "./session";
 import { passkeyAuthSigner, signEntryXdr } from "./signer";
@@ -42,28 +43,105 @@ async function deployPayload(created: CreateWalletResult): Promise<{ func: strin
   };
 }
 
+/** How long to watch the chain for a deployment whose relay answer was lost. */
+const DEPLOY_WATCH_MS = 45_000;
+
+const STILL_CREATING =
+  "Your access is still being created. Wait a minute and press the button again: the same access will be used, without a new passkey.";
+
+async function finishCreation(kit: PasskeyKit, created: CreateWalletResult, hash: string, alias: string): Promise<WalletSession> {
+  await kit.confirmWalletCreation(created, hash);
+  await attachWallet(kit, created.contractId, created.keyIdBase64);
+  const session: WalletSession = { address: created.contractId, alias, credentialId: created.keyIdBase64 };
+  writeSession(session);
+  clearPending();
+  return session;
+}
+
+/**
+ * Finishes an earlier creation whose relay answer was lost (504, dropped
+ * connection). Returns null when there is nothing to recover and a new
+ * passkey may be created.
+ */
+async function resumePending(kit: PasskeyKit, pending: PendingCreation, alias: string): Promise<WalletSession | null> {
+  const created = pendingAsCreated(pending);
+  const landed = await findDeployment(kit, pending, 0);
+  if (landed) return finishCreation(kit, created, landed, alias);
+  if (isPendingExpired(pending)) {
+    clearPending();
+    return null;
+  }
+  // Not on-chain yet: send the same signed deployment again (no new prompt).
+  try {
+    const deployed = await relay({ func: pending.func, auth: pending.auth });
+    return await finishCreation(kit, created, deployed.hash, alias);
+  } catch (error) {
+    const hash = await findDeployment(kit, pending, DEPLOY_WATCH_MS);
+    if (hash) return finishCreation(kit, created, hash, alias);
+    if (error instanceof WalletError && /did not answer in time/i.test(error.message)) {
+      throw new WalletError("network", STILL_CREATING, { cause: error });
+    }
+    // Refused (e.g. its authorization expired): give up on it and start fresh.
+    clearPending();
+    return null;
+  }
+}
+
 /**
  * Creates a passkey and a smart-wallet account. Triggers the native Face ID /
  * fingerprint / Windows Hello prompt once. The relayer pays the deployment.
- * Nothing is stored until the wallet exists on-chain.
+ * The session is stored only once the wallet exists on-chain.
+ *
+ * If the relay answer is lost, the wallet may still be deployed. The pending
+ * creation is kept on this device and finished from the chain, now or on the
+ * next attempt, so a retry never makes a second passkey (see ./recover.ts).
  */
 export async function createAccount(alias: string): Promise<WalletSession> {
   const name = normalizeAlias(alias);
   assertPasskeySupport();
   try {
     const kit = await getKit();
+    const pending = readPending();
+    if (pending) {
+      const resumed = await resumePending(kit, pending, name);
+      if (resumed) return resumed;
+    }
+
     const created = await kit.createWallet(PASSKEY_APP_NAME, name, {
       authenticatorSelection: { residentKey: "required", userVerification: "preferred" },
     });
-    const deployed = await relay(await deployPayload(created));
-    await kit.confirmWalletCreation(created, deployed.hash);
-    await attachWallet(kit, created.contractId, created.keyIdBase64);
-    const session: WalletSession = { address: created.contractId, alias: name, credentialId: created.keyIdBase64 };
-    writeSession(session);
-    return session;
+    const payload = await deployPayload(created);
+    savePending(created, name, payload);
+    let hash: string;
+    try {
+      hash = (await relay(payload)).hash;
+    } catch (error) {
+      const landed = await findDeployment(kit, readPending() ?? { ...pendingFrom(created, name, payload) }, DEPLOY_WATCH_MS);
+      if (!landed) {
+        if (error instanceof HissekiProtocolError) {
+          clearPending();
+          throw error;
+        }
+        throw new WalletError("network", STILL_CREATING, { cause: error });
+      }
+      hash = landed;
+    }
+    return await finishCreation(kit, created, hash, name);
   } catch (error) {
     throw toWalletError(error);
   }
+}
+
+function pendingFrom(created: CreateWalletResult, alias: string, payload: { func: string; auth: string[] }): PendingCreation {
+  return {
+    contractId: created.contractId,
+    keyIdBase64: created.keyIdBase64,
+    publicKey: "",
+    alias,
+    func: payload.func,
+    auth: payload.auth,
+    createdAtMs: Date.now(),
+  };
 }
 
 /**

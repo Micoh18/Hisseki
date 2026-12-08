@@ -5,6 +5,7 @@ import { QrDownloads } from "@/components/verification/qr-tools";
 import { Button, ButtonLink, buttonClass } from "@/components/ui/button";
 import { CopyLinkButton } from "@/components/ui/copy-button";
 import { Icon } from "@/components/ui/icon";
+import { siteUrl } from "@/lib/env";
 import { StudioLoading, StudioPage, useStudioSession } from "../../../_components/shell";
 import { useWork } from "../../../_components/use-work";
 import { PendingUploads, WorkHeader, WorkMessage, pendingUploads, workTitle } from "../../../_components/work-parts";
@@ -13,7 +14,8 @@ export function ShareView({ slug }: { slug: string }) {
   const session = useStudioSession();
   const { state, reload } = useWork(session, slug);
   const [svg, setSvg] = useState<string | null>(null);
-  const url = `${typeof window === "undefined" ? "" : window.location.origin}/w/${session.address}/${encodeURIComponent(slug)}`;
+  // The public origin, not the one this tab is on (a preview or localhost link must not be shared).
+  const url = `${siteUrl()}/w/${session.address}/${encodeURIComponent(slug)}`;
 
   useEffect(() => {
     let cancelled = false;

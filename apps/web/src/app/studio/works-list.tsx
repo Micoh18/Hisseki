@@ -5,6 +5,7 @@ import { useCallback, useEffect, useState } from "react";
 import { WorkCard } from "@/components/studio";
 import { Button, ButtonLink } from "@/components/ui/button";
 import { Icon } from "@/components/ui/icon";
+import { siteUrl } from "@/lib/env";
 import { formatMedium } from "@/lib/format";
 import { Notice, StudioLoading, StudioPage, useStudioSession } from "./_components/shell";
 import { loadCovers } from "./_lib/actions";
@@ -187,7 +188,7 @@ function StudioWorkCard({ work, cover }: { work: StudioWork; cover: string | nul
         sealedAt={chain.sealedAt}
         spanSeconds={chain.spanSeconds}
         coverUrl={cover}
-        shareUrl={sealed ? `${window.location.origin}/w/${work.artist}/${encodeURIComponent(work.slug)}` : undefined}
+        shareUrl={sealed ? `${siteUrl()}/w/${work.artist}/${encodeURIComponent(work.slug)}` : undefined}
         qrHref={sealed ? `${href}/share` : undefined}
       />
       {work.moderation !== "none" && (

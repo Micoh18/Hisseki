@@ -140,15 +140,29 @@ export function localFileKey(workId: string, kind: LocalFileKind, sha256: string
   return `${workId}#${kind}#${sha256}`;
 }
 
-/** Best effort: a device without IndexedDB just cannot retry without the file. */
-export async function keepFile(entry: Omit<LocalFile, "key" | "savedAt">): Promise<void> {
+/**
+ * Keeps a copy of the file on this device. Returns false when it could not be
+ * stored (no IndexedDB, quota exceeded, private mode): callers that need the
+ * file later, like sealing, must not go on without it.
+ */
+export async function keepFile(entry: Omit<LocalFile, "key" | "savedAt">): Promise<boolean> {
   const record: LocalFile = { ...entry, key: localFileKey(entry.workId, entry.kind, entry.sha256), savedAt: Date.now() };
   try {
     await withStore("readwrite", (store) => store.put(record));
+    return true;
   } catch {
-    // ignore
+    return false;
   }
 }
+
+/** Keys of the files this device still holds for a work. */
+export async function keptKeys(workId: string): Promise<Set<string>> {
+  return new Set((await localFiles(workId)).map((file) => file.key));
+}
+
+/** Shown when the device could not keep a file that sealing needs. */
+export const FILE_NOT_KEPT =
+  "This device could not keep a copy of the file (storage full or private browsing). Hisseki needs it to publish your work after sealing. Free some space or use a normal window, then choose the file again.";
 
 export async function localFiles(workId: string): Promise<LocalFile[]> {
   try {
@@ -192,4 +206,44 @@ export function forgetUnregistered(address: string, slug: string) {
   const map = readMap<UnregisteredWork[]>(UNREGISTERED_KEY);
   map[address] = (map[address] ?? []).filter((item) => item.slug !== slug);
   writeMap(UNREGISTERED_KEY, map);
+}
+
+// ---------------------------------------------------------------- sign-out
+
+function dropPrefixed<T>(key: string, prefix: string) {
+  const map = readMap<T>(key);
+  for (const id of Object.keys(map)) if (id.startsWith(prefix)) delete map[id];
+  writeMap(key, map);
+}
+
+/**
+ * Forgets everything this device kept for one artist: live challenges, seal
+ * drafts, unfinished registrations and the kept files (IndexedDB). Work ids
+ * are `artist/slug`, so the artist's entries share the `artist/` prefix.
+ */
+export async function forgetArtistData(address: string): Promise<void> {
+  const prefix = `${address}/`;
+  dropPrefixed<StoredChallenge>(CHALLENGES_KEY, prefix);
+  dropPrefixed<SealDraft>(SEAL_DRAFTS_KEY, prefix);
+  const unregistered = readMap<UnregisteredWork[]>(UNREGISTERED_KEY);
+  delete unregistered[address];
+  writeMap(UNREGISTERED_KEY, unregistered);
+  try {
+    const db = await openDb();
+    try {
+      await new Promise<void>((resolve, reject) => {
+        const tx = db.transaction(STORE, "readwrite");
+        const store = tx.objectStore(STORE);
+        const range = IDBKeyRange.bound(prefix, prefix + String.fromCharCode(0xffff));
+        store.delete(range);
+        tx.oncomplete = () => resolve();
+        tx.onerror = () => reject(tx.error);
+        tx.onabort = () => reject(tx.error);
+      });
+    } finally {
+      db.close();
+    }
+  } catch {
+    // No IndexedDB: nothing was kept.
+  }
 }

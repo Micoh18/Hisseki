@@ -5,11 +5,14 @@ export type WalletErrorCode = "cancelled" | "unsupported" | "relayer" | "network
 /** Wallet-layer failure. Protocol failures stay `HissekiProtocolError`. */
 export class WalletError extends Error {
   readonly code: WalletErrorCode;
+  /** Set when the relay refused because of its rate limit: seconds until it accepts again. */
+  readonly retryAfterSeconds?: number;
 
-  constructor(code: WalletErrorCode, message: string, options?: { cause?: unknown }) {
+  constructor(code: WalletErrorCode, message: string, options?: { cause?: unknown; retryAfterSeconds?: number }) {
     super(message, options);
     this.name = "WalletError";
     this.code = code;
+    if (options?.retryAfterSeconds) this.retryAfterSeconds = options.retryAfterSeconds;
   }
 }
 

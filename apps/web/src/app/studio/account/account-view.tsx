@@ -5,8 +5,9 @@ import { useState, type FormEvent } from "react";
 import { Button } from "@/components/ui/button";
 import { signOut } from "@/lib/wallet";
 import { Notice, StudioPage, useStudioSession } from "../_components/shell";
-import { registerArtist } from "../_lib/api";
+import { forgetProof, registerArtist } from "../_lib/api";
 import { artistMessage, isCancelled, logFailure } from "../_lib/errors";
+import { forgetArtistData } from "../_lib/local-store";
 import { notifySessionChange, rememberAlias } from "../_lib/session";
 
 export function AccountView() {
@@ -37,7 +38,13 @@ export function AccountView() {
     }
   };
 
-  const leave = () => {
+  const [leaving, setLeaving] = useState(false);
+  const leave = async () => {
+    setLeaving(true);
+    // Everything this device kept for the session: the proof of control,
+    // live codes, seal drafts and the copies of the files.
+    forgetProof();
+    await forgetArtistData(session.address);
     signOut();
     notifySessionChange();
     router.replace("/login");
@@ -68,11 +75,12 @@ export function AccountView() {
       <section className="flex flex-col gap-3 rounded-lg border border-hairline bg-canvas p-6 md:p-8">
         <h2 className="text-heading-s text-ink">Sign out</h2>
         <p className="text-body-s text-secondary">
-          Signing out forgets your access on this device only. Your works stay published, and you can sign in again
-          with Face ID, your fingerprint or your screen lock.
+          Signing out forgets your access on this device only, together with the codes, drafts and file copies it kept
+          for unfinished steps. Your works stay published, and you can sign in again with Face ID, your fingerprint or
+          your screen lock.
         </p>
-        <Button kind="outline" onClick={leave} className="self-start">
-          Sign out
+        <Button kind="outline" onClick={() => void leave()} disabled={leaving} className="self-start">
+          {leaving ? "Signing out…" : "Sign out"}
         </Button>
       </section>
     </StudioPage>

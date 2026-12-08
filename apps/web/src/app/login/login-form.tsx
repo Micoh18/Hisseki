@@ -94,6 +94,10 @@ export function LoginForm() {
         <Button type="submit" kind="ink" size="l" icon="key" disabled={busy !== null} className="w-full">
           {busy === "create" ? "Creating your access…" : "Create my access"}
         </Button>
+        <p className="text-body-s text-secondary" id="create-note">
+          Your device asks you to confirm <strong className="font-medium text-ink">twice</strong>: once to create your
+          passkey, and once to tie it to your new Hisseki account.
+        </p>
       </form>
 
       {error && (
