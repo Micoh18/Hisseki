@@ -128,7 +128,7 @@ export default async function Image({ params }: { params: Promise<{ artist: stri
               </div>
             </div>
             <div style={{ display: "flex", justifyContent: "space-between", fontSize: 20 }}>
-              <span style={{ color: VERIFIED }}>{`${view.status === "sealed" ? "Verified" : "Recorded"} on ${networkLabel(view.network)}`}</span>
+              <span style={{ color: VERIFIED }}>{`Recorded on ${networkLabel(view.network)}`}</span>
               <span style={{ color: MUTED }}>{host}</span>
             </div>
           </div>

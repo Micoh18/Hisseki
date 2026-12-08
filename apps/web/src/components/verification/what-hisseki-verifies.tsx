@@ -12,7 +12,7 @@ const PROVES = [
   },
   {
     title: "Live challenge codes",
-    body: "Each capture had to show an HK code derived from a ledger that had just closed, so the capture could not exist before that moment.",
+    body: "Each capture had to show an HK code derived from a ledger that had just closed, so a capture showing it could not have been made before that moment.",
   },
   {
     title: "Fingerprints",
@@ -21,6 +21,7 @@ const PROVES = [
 ];
 
 const DOES_NOT = [
+  "It does not prove that a human made every stroke. It makes a staged process slow to fake, not impossible.",
   "It does not detect AI or analyse the image.",
   "It does not certify style, quality or originality.",
   "It does not establish legal identity or copyright. The artist is a Stellar address, plus the profile they chose.",

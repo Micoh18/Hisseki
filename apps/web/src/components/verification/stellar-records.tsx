@@ -186,7 +186,7 @@ export function StellarRecords({
                   {matches} of {records.length} codes match the chain
                 </span>
               ) : (
-                <span className="text-vermilion">
+                <span className="text-error">
                   {matches} of {records.length} codes match the chain
                 </span>
               ))}
@@ -207,7 +207,7 @@ function RecomputeResult({ expected, actual }: { expected: string; actual: strin
       </span>
     );
   }
-  return <span className="text-label-s text-vermilion">{actual ? `Recomputed ${actual}: mismatch` : "Could not recompute"}</span>;
+  return <span className="text-label-s text-error">{actual ? `Recomputed ${actual}: mismatch` : "Could not recompute"}</span>;
 }
 
 function LedgerLink({ ledger, url }: { ledger: number; url: string | null }) {

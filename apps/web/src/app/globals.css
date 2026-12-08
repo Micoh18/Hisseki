@@ -22,6 +22,9 @@
   --color-verified-tint: #eef7f4;
   --color-review: #8a6a12;
   --color-review-tint: #fbf4e1;
+  /* Errors and failed checks. Not vermilion: vermilion is reserved for the seal. */
+  --color-error: #9b1c47;
+  --color-error-tint: #fbeff3;
 
   --radius-xs: 4px;
   --radius-sm: 6px;

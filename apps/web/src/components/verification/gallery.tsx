@@ -23,6 +23,7 @@ type View = "work" | "timelapse";
 interface GalleryState {
   title: string;
   image: GalleryImage | null;
+  imageWithheld: boolean;
   timelapseUrl: string | null;
   timelapseHash: string | null;
   sealed: boolean;
@@ -57,6 +58,7 @@ function useGallery(): GalleryState {
 export function GalleryProvider({
   title,
   image,
+  imageWithheld = false,
   timelapseUrl,
   timelapseHash,
   sealed,
@@ -65,6 +67,8 @@ export function GalleryProvider({
 }: {
   title: string;
   image: GalleryImage | null;
+  /** The artwork file exists but does not match its anchored digest, so it is not shown. */
+  imageWithheld?: boolean;
   timelapseUrl: string | null;
   timelapseHash: string | null;
   sealed: boolean;
@@ -109,6 +113,7 @@ export function GalleryProvider({
     () => ({
       title,
       image,
+      imageWithheld,
       timelapseUrl,
       timelapseHash,
       sealed,
@@ -124,7 +129,7 @@ export function GalleryProvider({
       seek,
       togglePlay,
     }),
-    [title, image, timelapseUrl, timelapseHash, sealed, markers, view, playing, time, duration, seek, togglePlay],
+    [title, image, imageWithheld, timelapseUrl, timelapseHash, sealed, markers, view, playing, time, duration, seek, togglePlay],
   );
 
   return (
@@ -176,6 +181,14 @@ export function GalleryStage({ routeLabel }: { routeLabel: string }) {
               className="size-full object-contain"
               fetchPriority="high"
             />
+          ) : g.imageWithheld ? (
+            <div className="flex max-w-sm flex-col items-center gap-2 px-6 text-center">
+              <Icon name="image" size={28} className="text-error" />
+              <p className="text-label-m text-error">Artwork withheld: file does not match</p>
+              <p className="text-body-s text-secondary">
+                The stored file is not the one whose fingerprint the artist anchored on Stellar, so it is not shown here.
+              </p>
+            </div>
           ) : (
             <div className="flex max-w-sm flex-col items-center gap-2 px-6 text-center">
               <Icon name="image" size={28} className="text-secondary" />
@@ -201,7 +214,7 @@ function ViewToggle() {
         Final work
       </SegmentButton>
       <SegmentButton active={g.view === "timelapse"} onClick={() => g.setView("timelapse")} icon="play">
-        Verified timelapse
+        Timelapse
       </SegmentButton>
     </div>
   );
@@ -265,7 +278,7 @@ export function TimelapseControls({ className = "" }: { className?: string }) {
               {formatClock(g.time)} / {formatClock(g.duration)}
             </span>
             <span className="min-w-0 flex-1 text-body-s text-secondary">
-              Verified timelapse · jump to each HK challenge
+              Timelapse · checked against its Stellar fingerprint when uploaded · jump to each HK challenge
             </span>
             {g.timelapseHash && (
               <CopyPill

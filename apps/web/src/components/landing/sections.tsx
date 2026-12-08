@@ -37,7 +37,7 @@ export function ProblemThesis({ trail }: { trail: ReactNode }) {
             <div className="flex flex-1 flex-col gap-5 px-6 pt-6 pb-6 lg:px-10 lg:pt-9 lg:pb-10">
               <p className="text-overline text-verified">The thesis</p>
               <h3 className="font-serif text-[26px] leading-[30px] text-ink lg:text-display-m">
-                Hisseki certifies the process over time
+                Hisseki records the process over time
               </h3>
               <p className="text-body-l text-secondary">
                 Challenge codes written to Stellar hours or days apart, visible on the canvas and lined up with your
@@ -65,7 +65,7 @@ export function ValueCards() {
             kicker="For the artist"
             kickerTone="text-secondary"
             title="A shield"
-            lead="An instant answer to “this is AI”."
+            lead="A dated, public record to point to when someone says “this is AI”."
             bullets={[
               "Sign in with Face ID or fingerprint: no wallets, no seed phrases",
               "No fees for you",

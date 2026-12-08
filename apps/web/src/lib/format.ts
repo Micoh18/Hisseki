@@ -44,19 +44,22 @@ export function formatGap(seconds: number): string {
   return `+${s} s`;
 }
 
-/** Whole span for the metric strip: value + unit, e.g. { value: "4", unit: "days" }. */
+/**
+ * Whole span for the metric strip: value + unit, e.g. { value: "4", unit: "days" }.
+ * Rounded down, never up: 36 hours is "1 day", not "2 days".
+ */
 export function formatSpan(seconds: number): { value: string; unit: string } {
   const s = Math.max(0, Math.floor(seconds));
   if (s >= 86_400) {
-    const days = Math.round(s / 86_400);
+    const days = Math.floor(s / 86_400);
     return { value: String(days), unit: days === 1 ? "day" : "days" };
   }
   if (s >= 3_600) {
-    const hours = Math.round(s / 3_600);
+    const hours = Math.floor(s / 3_600);
     return { value: String(hours), unit: hours === 1 ? "hour" : "hours" };
   }
   if (s >= 60) {
-    const minutes = Math.round(s / 60);
+    const minutes = Math.floor(s / 60);
     return { value: String(minutes), unit: minutes === 1 ? "minute" : "minutes" };
   }
   return { value: String(s), unit: s === 1 ? "second" : "seconds" };

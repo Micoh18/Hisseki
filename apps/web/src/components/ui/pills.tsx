@@ -45,3 +45,10 @@ export function CodePill({ code }: { code: string }) {
     </span>
   );
 }
+
+/** A failed check (e.g. a file that does not match its anchored fingerprint). */
+export function ErrorPill({ children }: { children: ReactNode }) {
+  return (
+    <span className="inline-flex items-center rounded-full bg-error-tint px-2 py-0.5 text-label-s text-error">{children}</span>
+  );
+}
