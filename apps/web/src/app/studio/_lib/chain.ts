@@ -1,7 +1,16 @@
 "use client";
 
-import { HissekiProtocolError, canonicalWorkId, type VerificationTimeline } from "@hisseki/sdk";
+import {
+  HissekiProtocolError,
+  canonicalWorkId,
+  decodeChallenge,
+  type ChallengeRecord,
+  type VerificationTimeline,
+} from "@hisseki/sdk";
+import { nativeToScVal, rpc, scValToNative, xdr } from "@hisseki/sdk/stellar";
 import { artistClient, type WalletSession } from "@/lib/wallet";
+import { walletConfig } from "@/lib/wallet/config";
+import { isCancelled, isRefusal } from "./errors";
 
 export const MEDIUMS = [
   { value: "digital", label: "Digital illustration" },
@@ -90,3 +99,83 @@ export async function freeSlug(session: WalletSession, base: string): Promise<st
   return `${base}-${Date.now().toString(36)}`;
 }
 
+
+const WATCH_DELAY_MS = 2500;
+/** How long to keep watching the chain after the call itself failed without a clear answer. */
+const WATCH_GRACE_MS = 15_000;
+
+/**
+ * The live challenge of a work, read from the contract's own storage
+ * (`ActiveChallenge(work_id, id)`), or null when none is live. This is the same
+ * record `issue_challenge` returns, so the code never has to be guessed.
+ */
+export async function readActiveChallenge(session: WalletSession, slug: string): Promise<ChallengeRecord | null> {
+  const timeline = await readTimeline(session, slug);
+  const id = timeline?.work.activeChallengeId;
+  if (!timeline || !id || timeline.status === "sealed") return null;
+  const config = walletConfig();
+  const key = xdr.ScVal.scvVec([
+    nativeToScVal("ActiveChallenge", { type: "symbol" }),
+    nativeToScVal(timeline.workId, { type: "string" }),
+    nativeToScVal(BigInt(id), { type: "u64" }),
+  ]);
+  let entry: rpc.Api.LedgerEntryResult;
+  try {
+    entry = await new rpc.Server(config.rpcUrl).getContractData(config.contractId, key, rpc.Durability.Temporary);
+  } catch (error) {
+    // The entry is gone (used or expired) between the two reads.
+    if ((error as { code?: number }).code === 404) return null;
+    throw error;
+  }
+  if (entry.val.type !== "contractData") return null;
+  return decodeChallenge(scValToNative(entry.val.contractData.val));
+}
+
+type Issued = { challenge: ChallengeRecord } | { error: unknown };
+
+/**
+ * Asks for a new code (one confirmation) and returns it as soon as it exists.
+ *
+ * The relayer's answer is sometimes very late or never arrives although the
+ * call was included within seconds. So while the call is pending this also
+ * watches the chain, and takes the new challenge from there when it shows up
+ * first. Asking again instead would cost the artist a second confirmation.
+ */
+export async function issueChallengeWatched(session: WalletSession, slug: string): Promise<ChallengeRecord> {
+  const workId = workIdFor(session, slug);
+  const before = (await readTimeline(session, slug))?.work.activeChallengeId ?? null;
+  let finished = false;
+  const pause = (ms: number) => new Promise<void>((resolve) => setTimeout(resolve, ms));
+
+  const fromChain = (async (): Promise<Issued | null> => {
+    while (!finished) {
+      await pause(WATCH_DELAY_MS);
+      try {
+        const challenge = await readActiveChallenge(session, slug);
+        if (challenge && challenge.challengeId !== before) return { challenge };
+      } catch {
+        // Could not read: keep watching.
+      }
+    }
+    return null;
+  })();
+  const fromCall: Promise<Issued> = artistClient(session)
+    .issueChallenge(workId, { caller: session.address })
+    .then(
+      (result) => ({ challenge: result.challenge }),
+      (error: unknown) => ({ error }),
+    );
+
+  try {
+    const first = await Promise.race([fromCall, fromChain]);
+    if (first && "challenge" in first) return first.challenge;
+    const failure = first && "error" in first ? first.error : new Error("issue challenge: no outcome");
+    // A dismissed prompt or a refusal by the contract is final. Anything else may still land.
+    if (isCancelled(failure) || isRefusal(failure)) throw failure;
+    const late = await Promise.race([fromChain, pause(WATCH_GRACE_MS).then(() => null)]);
+    if (late && "challenge" in late) return late.challenge;
+    throw failure;
+  } finally {
+    finished = true;
+  }
+}

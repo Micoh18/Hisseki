@@ -25,7 +25,7 @@ import {
 } from "../../../_components/work-parts";
 import type { WorkFiles } from "../../../_lib/actions";
 import { saveMarkers } from "../../../_lib/api";
-import { MIN_MILESTONES_TO_SEAL, readTimeline, settleWrite } from "../../../_lib/chain";
+import { MIN_MILESTONES_TO_SEAL, issueChallengeWatched, readTimeline, settleWrite } from "../../../_lib/chain";
 import { UNCONFIRMED_WRITE, artistMessage, isCancelled, isRefusal, logFailure } from "../../../_lib/errors";
 import { UNPUBLISHABLE_IMAGE, UNPUBLISHABLE_VIDEO, isPublishable } from "../../../_lib/sniff";
 import {
@@ -136,8 +136,8 @@ function SealReady({ session, slug, workId, timeline, files, local, reload }: Re
     setRequesting(true);
     setError(null);
     try {
-      const result = await artistClient(session).issueChallenge(workId, { caller: session.address });
-      const stored: StoredChallenge = { challenge: result.challenge, purpose: "seal" };
+      const challenge = await issueChallengeWatched(session, slug);
+      const stored: StoredChallenge = { challenge, purpose: "seal" };
       saveChallenge(workId, stored);
       setLive(stored);
     } catch (failure) {
