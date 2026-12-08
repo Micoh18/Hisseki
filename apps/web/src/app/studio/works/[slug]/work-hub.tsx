@@ -29,7 +29,7 @@ import {
 } from "../../_components/work-parts";
 import type { WorkFiles } from "../../_lib/actions";
 import { publishEvidence } from "../../_lib/api";
-import { MIN_MILESTONES_TO_SEAL, milestoneLabel, milestoneName, readTimeline, settleWrite } from "../../_lib/chain";
+import { MIN_MILESTONES_TO_SEAL, milestoneLabel, milestoneName, readTimeline, settleWrite, issueChallengeWatched } from "../../_lib/chain";
 import {
   CHAIN_UNREACHABLE,
   UNCONFIRMED_WRITE,
@@ -136,8 +136,8 @@ function HubReady({
     setRequesting(true);
     setError(null);
     try {
-      const result = await artistClient(session).issueChallenge(workId, { caller: session.address });
-      const stored: StoredChallenge = { challenge: result.challenge, purpose: "milestone" };
+      const challenge = await issueChallengeWatched(session, slug);
+      const stored: StoredChallenge = { challenge, purpose: "milestone" };
       saveChallenge(workId, stored);
       setLive(stored);
       setForeign(false);
