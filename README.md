@@ -73,7 +73,7 @@ flowchart LR
 
 ## Run it
 
-You need Node 20 or later and npm. Everything runs against Stellar **testnet**.
+You need Node 20.9 or later and npm. Everything runs against Stellar **testnet**.
 
 ```sh
 git clone https://github.com/Micoh18/Hisseki.git
@@ -112,7 +112,7 @@ cargo test          # Rust 1.91+; see contracts/hisseki/README.md
 - **It proves time and order, not authorship.** See "What it does not prove" above.
 - **The SDK is not on npm yet.** Build it from `packages/hisseki-sdk` in this repository.
 - **Sponsored fees depend on OpenZeppelin Channels testnet**, which sometimes answers late. The studio stops waiting after 30 s and checks the chain before allowing a retry, so a late answer never records anything twice.
-- **Account creation is rate limited** to 3 per hour per IP on each server instance.
+- **The relay is rate limited** per IP on each server instance: 30 new accounts per hour and 300 signed calls per 10 minutes by default (`RELAY_ACCOUNTS_PER_HOUR`, `RELAY_CALLS_PER_10_MIN`). The counters live in memory, so they are not shared between instances.
 - **Upload size:** captures and exports can be up to 25 MB. The app accepts timelapses up to 200 MB, but the hosted Supabase project currently rejects any upload over 50 MB.
 - **Moderation is not built yet.** There is no report flow and no admin review.
 
