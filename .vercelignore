@@ -1,0 +1,10 @@
+# Never upload local secrets, private notes or build output to Vercel.
+.env*
+!.env.example
+.private-docs/
+node_modules/
+**/node_modules/
+.next/
+**/.next/
+target/
+contracts/hisseki/target/
