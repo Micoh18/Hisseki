@@ -188,20 +188,39 @@ export async function publishEvidence(
 ): Promise<void> {
   // The server compares the declared type with the stored bytes, so declare what the bytes say.
   const mimeType = (await sniffEvidenceType(input.blob).catch(() => null)) ?? mimeOf(input.blob, input.name);
-  const ticket = await withProof(session, (proof) =>
-    call<UploadTicket>("/api/evidence/upload-url", {
-      method: "POST",
-      body: JSON.stringify({
-        artist: session.address,
-        slug: input.slug,
-        kind: input.kind,
-        milestoneIndex: input.milestoneIndex,
-        mimeType,
-        byteSize: input.blob.size,
-        proof,
+  const requestTicket = () =>
+    withProof(session, (proof) =>
+      call<UploadTicket>("/api/evidence/upload-url", {
+        method: "POST",
+        body: JSON.stringify({
+          artist: session.address,
+          slug: input.slug,
+          kind: input.kind,
+          milestoneIndex: input.milestoneIndex,
+          mimeType,
+          byteSize: input.blob.size,
+          proof,
+        }),
       }),
-    }),
-  );
+    );
+
+  // A URL is issued only once the server sees the fingerprint on Stellar.
+  let ticket: UploadTicket;
+  for (let attempt = 0; ; attempt += 1) {
+    try {
+      ticket = await requestTicket();
+      break;
+    } catch (error) {
+      // An earlier attempt already published this slot.
+      if (error instanceof ApiFailure && error.code === "already_registered") return;
+      // The server reads a node that has not seen the new ledger yet.
+      if (error instanceof ApiFailure && error.code === "not_anchored_yet" && attempt < NOT_ANCHORED_RETRIES) {
+        await new Promise((resolve) => setTimeout(resolve, NOT_ANCHORED_DELAY_MS));
+        continue;
+      }
+      throw error;
+    }
+  }
 
   let upload: Response;
   try {

@@ -7,6 +7,7 @@ import {
 } from "@/lib/server/evidence";
 import { ApiError, json, readJsonObject, route } from "@/lib/server/http";
 import { serviceSupabase } from "@/lib/server/supabase";
+import { uploadTicketState } from "@/lib/server/uploads";
 import type { Database } from "@/lib/server/database.types";
 import {
   KIND_RULES,
@@ -59,7 +60,9 @@ async function reject(path: string, status: number, code: string, message: strin
  * type and size are never trusted.
  *
  * 201 registered · 200 already registered (same path) · 404 object missing ·
- * 409 not anchored yet / slot taken / work not registered · 413 too large ·
+ * 409 not anchored yet / slot taken / work not registered · 409 upload_expired
+ * (the path's upload URL was issued too long ago, or not by this server; the
+ * orphan sweep owns such objects, see lib/server/uploads.ts) · 413 too large ·
  * 415 not an accepted image/video · 422 bytes do not match the chain.
  */
 export const POST = route("POST /api/evidence", async (request: Request) => {
@@ -92,6 +95,16 @@ export const POST = route("POST /api/evidence", async (request: Request) => {
     // Registered by a concurrent request between the two reads: same answer as above.
     if (slot.storage_path === path) return json({ evidence: present(slot) }, 200);
     return reject(path, 409, "already_registered", "A file is already registered for this slot.");
+  }
+
+  // Past the registration window the orphan sweep may delete the object at any
+  // moment, so it is no longer registered. Not deleted here: the sweep does it.
+  if ((await uploadTicketState(path)) !== "open") {
+    throw new ApiError(
+      409,
+      "upload_expired",
+      "This upload is no longer accepted. Ask for a new upload URL and upload the file again.",
+    );
   }
 
   const timeline = await requireChainWork(artist, workSlug);
