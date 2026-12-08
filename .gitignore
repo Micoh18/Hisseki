@@ -6,3 +6,4 @@ dist/
 .private-docs/
 uploads/
 hisseki-docs/
+.vercel
