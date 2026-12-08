@@ -62,16 +62,22 @@ Failure: `{ "error": { "code", "message" } }`.
 | --- | --- | --- |
 | 400 | `invalid_request` | Not JSON, not base64 XDR, more than 2 auth entries |
 | 403 | `not_allowed` | Not one of the two shapes below |
+| 403 | `not_authorized` | The enforcing simulation failed in `require_auth`: unsigned, signed by another key, expired, or a nonce already used |
 | 413 | `invalid_request` | Body over 64 KB |
-| 422 | a `HissekiErrorCode` | The contract rejected the call (e.g. `ChallengeExpired`) |
+| 422 | a `HissekiErrorCode` | The contract rejected the call (e.g. `ChallengeExpired`), in the simulation or on submission |
+| 422 | `simulation_failed` | The call fails when simulated for any other reason (e.g. the wallet already exists) |
 | 429 | `rate_limited` | Over the per-IP limit (`Retry-After` set) |
 | 502 | `relayer_failed` | Channels rejected or failed the transaction |
 | 503 | `relayer_unconfigured` | `CHANNELS_API_KEY` missing |
+| 503 | `auth_check_unavailable` | The RPC did not answer the simulation; nothing was submitted |
+| 504 | `relayer_timeout` | Channels did not answer within the 30 s budget; the call may have landed |
 
 What the relay pays for (`relay-policy.ts`); everything else gets a 403, so the key is not a free generic relayer:
 
 - **Hisseki call:** `invokeContract` on the configured Hisseki contract, function `open_work`, `issue_challenge`, `record_milestone` or `seal_work` (never admin functions). There must be 1–2 address-credential auth entries, each rooted at exactly that call, with no sub-invocations.
 - **Wallet deployment:** `createContractV2` from passkey-kit's canonical deployer (`sha256("kalepail")` seed) with the configured wallet WASM hash. There must be exactly one auth entry, from that deployer, covering exactly this deployment.
+
+**Who signed** (`relay-auth.ts`): the shape checks above do not prove the named account signed. So before Channels is asked, the server simulates `{ func, auth }` unchanged in enforcing mode, where the host verifies every signature as it will on submission (ed25519 for `G…`, the wallet's `__check_auth` for passkeys). Only a call that passes is submitted. A failure is believed only after it repeats (retries after 0.7 s and 1.5 s), because an RPC node that has not yet seen the artist's previous ledger fails a valid call. The time spent comes out of the 30 s budget, and every response carries it as `Server-Timing: auth;dur=<ms>`.
 
 Rate limits are per IP and per server instance: by default 300 calls per 10 minutes (`RELAY_CALLS_PER_10_MIN`) and 30 account creations per hour (`RELAY_ACCOUNTS_PER_HOUR`; a deployment costs about 0.5 testnet XLM in fees). A venue Wi-Fi puts every visitor behind one IP, so keep them high for a live demo. The 429 message and `Retry-After` say how long to wait. They live in memory, so N instances allow up to N times that. Put the platform firewall or a shared store in front for real traffic.
 
