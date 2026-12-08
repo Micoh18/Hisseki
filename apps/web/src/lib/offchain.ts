@@ -109,11 +109,11 @@ export type HashCheck = "match" | "mismatch" | "unavailable";
  */
 export async function checkEvidenceHash(url: string, anchoredSha256: string): Promise<HashCheck> {
   "use cache";
-  // Short lifetime: if a stored object is ever replaced, a stale "match" must not linger.
-  cacheLife("hours");
+  // Same lifetime as the public page: a replaced object must not keep a stale "match".
+  cacheLife("minutes");
 
   try {
-    const response = await fetch(url);
+    const response = await fetch(url, { cache: "no-store" });
     if (!response.ok) return "unavailable";
     const length = Number(response.headers.get("content-length") ?? 0);
     if (length > MAX_SERVER_HASH_BYTES) return "unavailable";

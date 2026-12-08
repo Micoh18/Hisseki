@@ -28,12 +28,13 @@ export function Hero({ demoHref, video }: { demoHref: string | null; video?: Lan
           <h1 id="hero-title" className="font-serif text-[52px] leading-none tracking-[-0.02em] text-ink sm:text-[72px] lg:text-[96px]">
             The stroke can be imitated.
             <br />
-            <em>The trail cannot.</em>
+            <em>The trail takes time.</em>
           </h1>
 
           <p className="max-w-[620px] text-body-l text-secondary">
-            Hisseki shows that your artwork grew from a human process over hours or days, not seconds. No fees, nothing
-            to install, and anyone can check it with a QR code.
+            Hisseki records your process as it happens: codes drawn from Stellar ledgers, written on your canvas and
+            anchored in order, hours or days apart. A fake would have to be staged over that same time. No fees,
+            nothing to install, and anyone can check it with a QR code.
           </p>
 
           <div className="flex w-full flex-col items-stretch gap-3 sm:w-auto sm:flex-row sm:items-center">
@@ -42,7 +43,7 @@ export function Hero({ demoHref, video }: { demoHref: string | null; video?: Lan
             </ButtonLink>
             {demoHref && (
               <ButtonLink href={demoHref} kind="outline" size="l">
-                See a verified work
+                See a real record
                 <Icon name="arrow-right" size={18} />
               </ButtonLink>
             )}

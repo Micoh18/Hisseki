@@ -3,6 +3,7 @@ import { cache } from "react";
 import { demoEnv } from "@/lib/env";
 import { lookupWork } from "@/lib/hisseki";
 import { lookupOffchainWork } from "@/lib/offchain";
+import { checkViewFiles } from "@/lib/verification-checks";
 import { buildVerificationView, type VerificationView } from "@/lib/verification-view";
 
 export type DemoWork =
@@ -40,7 +41,8 @@ export const loadDemoWork = cache(async (): Promise<DemoWork> => {
     ]);
     if (chain.kind !== "found") return { kind: "not_found", artist, slug };
     if (offchain.kind === "found" && offchain.work.moderation === "hidden") return { kind: "not_found", artist, slug };
-    return { kind: "found", view: buildVerificationView(chain.timeline, artist, slug, offchain), path: workPath(artist, slug) };
+    const view = await checkViewFiles(buildVerificationView(chain.timeline, artist, slug, offchain));
+    return { kind: "found", view, path: workPath(artist, slug) };
   } catch (error) {
     console.error("Demo work read failed", error instanceof Error ? error.message : error);
     return { kind: "error", artist, slug };

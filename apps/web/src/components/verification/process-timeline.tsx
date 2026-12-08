@@ -1,13 +1,13 @@
-import { Suspense } from "react";
 import { CopyPill } from "@/components/ui/copy-button";
 import { Icon } from "@/components/ui/icon";
-import { CodePill, NeutralPill, SealedPill, VerifiedPill } from "@/components/ui/pills";
+import { CodePill, ErrorPill, NeutralPill, SealedPill, VerifiedPill } from "@/components/ui/pills";
 import { formatGap, formatLedgerTime, formatShortLedgerTime, milestoneTitle, shortHash } from "@/lib/format";
-import { checkEvidenceHash } from "@/lib/offchain";
-import type { TimelineEntry } from "@/lib/verification-view";
+import type { FileCheck, TimelineEntry } from "@/lib/verification-view";
 
 /**
- * Verified process timeline. Compact rows on mobile (Figma 18:663), cards on
+ * Process timeline. Every entry is an on-chain record ("Recorded"); the jade
+ * "Verified" pill appears only when the entry's published file was re-hashed
+ * and matched the digest on Stellar (`entry.imageCheck`). Compact rows on mobile (Figma 18:663), cards on
  * desktop (Figma 16:455). `sealWithdrawn` renders the closing entry without
  * the vermilion Sealed state, because Hisseki no longer vouches for it.
  */
@@ -15,7 +15,7 @@ export function ProcessTimeline({ entries, sealWithdrawn = false }: { entries: T
   return (
     <section className="flex flex-col gap-3" aria-labelledby="timeline-heading">
       <h2 id="timeline-heading" className="text-overline text-secondary">
-        Verified timeline
+        Process timeline
       </h2>
       {entries.length === 0 ? (
         <div className="rounded-md border border-dashed border-strong bg-canvas p-4 text-body-s text-secondary">
@@ -41,12 +41,17 @@ function TimelineItem({ entry, isLast, withdrawn }: { entry: TimelineEntry; isLa
   const isSeal = entry.kind === "seal";
   const sealed = isSeal && !withdrawn;
   const gap = entry.gapSeconds === null ? "Start" : `${formatGap(entry.gapSeconds)} later`;
+  const mismatch = entry.imageCheck === "mismatch";
   const state = sealed ? (
     <SealedPill size="xs" />
   ) : withdrawn ? (
     <NeutralPill>Seal withdrawn</NeutralPill>
+  ) : mismatch ? (
+    <ErrorPill>File mismatch</ErrorPill>
+  ) : entry.imageCheck === "match" ? (
+    <VerifiedPill>File verified</VerifiedPill>
   ) : (
-    <VerifiedPill />
+    <NeutralPill>Recorded</NeutralPill>
   );
 
   return (
@@ -84,7 +89,7 @@ function TimelineItem({ entry, isLast, withdrawn }: { entry: TimelineEntry; isLa
         </header>
 
         <div className="flex items-center gap-3">
-          {entry.image && entry.kind === "milestone" && (
+          {entry.image && entry.kind === "milestone" && !mismatch && (
             <a
               href={entry.image.url}
               target="_blank"
@@ -113,11 +118,7 @@ function TimelineItem({ entry, isLast, withdrawn }: { entry: TimelineEntry; isLa
                 <CopyPill value={hash.sha256} display={shortHash(hash.sha256)} label={`${hash.label} hash`} />
               </div>
             ))}
-            {entry.image && (
-              <Suspense fallback={<HashStatus state="checking" />}>
-                <EvidenceCheck url={entry.image.url} anchored={entry.hashes[0]!.sha256} />
-              </Suspense>
-            )}
+            {entry.imageCheck && <HashStatus state={entry.imageCheck} />}
           </div>
         )}
       </article>
@@ -141,15 +142,8 @@ function LedgerLink({ ledger, url }: { ledger: number; url: string | null }) {
   );
 }
 
-async function EvidenceCheck({ url, anchored }: { url: string; anchored: string }) {
-  const result = await checkEvidenceHash(url, anchored);
-  return <HashStatus state={result} />;
-}
-
-function HashStatus({ state }: { state: "checking" | "match" | "mismatch" | "unavailable" }) {
+function HashStatus({ state }: { state: FileCheck }) {
   switch (state) {
-    case "checking":
-      return <p className="text-label-s text-secondary">Checking the published file against Stellar…</p>;
     case "match":
       return (
         <p className="inline-flex items-center gap-1 text-label-s text-verified">
@@ -158,8 +152,13 @@ function HashStatus({ state }: { state: "checking" | "match" | "mismatch" | "una
         </p>
       );
     case "mismatch":
-      return <p className="text-label-s text-vermilion">The published file does not match the fingerprint on Stellar.</p>;
+      return (
+        <p className="text-label-s font-semibold text-error">
+          The published file does not match the fingerprint on Stellar, so it is not shown.
+        </p>
+      );
     case "unavailable":
+    case "unchecked":
       return <p className="text-label-s text-secondary">The published file could not be checked right now.</p>;
   }
 }

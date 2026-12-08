@@ -1,16 +1,20 @@
 import { HissekiProtocolError } from "@hisseki/sdk";
 import { WalletError } from "@/lib/wallet";
+import { waitPhrase } from "@/lib/wallet/rate-limit";
 
 /** A failed call to the off-chain API (Contract B). */
 export class ApiFailure extends Error {
   readonly status: number;
   readonly code: string;
+  /** Seconds from the Retry-After header of a 429, when present. */
+  readonly retryAfterSeconds?: number;
 
-  constructor(status: number, code: string, message: string) {
+  constructor(status: number, code: string, message: string, retryAfterSeconds?: number) {
     super(message);
     this.name = "ApiFailure";
     this.status = status;
     this.code = code;
+    if (retryAfterSeconds) this.retryAfterSeconds = retryAfterSeconds;
   }
 }
 
@@ -57,6 +61,11 @@ const API: Record<string, string> = {
   rate_limited: "Too many attempts from this connection. Wait a few minutes and try again.",
 };
 
+function rateLimited(retryAfterSeconds: number | undefined): string {
+  if (!retryAfterSeconds) return API.rate_limited;
+  return `Too many attempts from this connection. Wait ${waitPhrase(retryAfterSeconds)} and try again.`;
+}
+
 /**
  * Artist-language message for anything a studio action can throw. Never
  * mentions keys, wallets, networks, fees or error codes.
@@ -74,16 +83,20 @@ export function artistMessage(error: unknown): string {
         if (/name/i.test(error.message)) return "Choose a name of up to 64 characters.";
         return "This browser cannot keep a secure access here. Use a recent Safari, Chrome, Edge or Firefox.";
       case "network":
+        if (/still being created/i.test(error.message)) {
+          return "Your access is still being created. Wait a minute and press the button again: it continues the same access, without a new passkey.";
+        }
         if (/confirmed yet/i.test(error.message)) {
           return "Your access was created a moment ago and is still being confirmed. Wait a minute and sign in again.";
         }
         return "We could not reach the network. Check your connection and try again.";
       case "relayer":
-        if (/rate|too many|429/i.test(error.message)) return API.rate_limited;
+        if (error.retryAfterSeconds || /rate|too many|429/i.test(error.message)) return rateLimited(error.retryAfterSeconds);
         return "Hisseki could not save this right now. Try again in a moment.";
     }
   }
   if (error instanceof ApiFailure) {
+    if (error.code === "rate_limited" || error.status === 429) return rateLimited(error.retryAfterSeconds);
     if (API[error.code]) return API[error.code];
     if (error.status === 0) return API.chain_unavailable;
     if (error.status >= 500) return "Hisseki could not save this right now. Try again in a moment.";

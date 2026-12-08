@@ -35,10 +35,10 @@ export async function generateMetadata({ params }: PageProps<"/w/[artist]/[slug]
   const title = view.title ?? "Verified creative process";
   const backing = formatBacking(view.milestoneCount, view.spanSeconds);
   const lead =
-    state === "sealed" || state === "under_review"
-      ? `Sealed by Hisseki · ${backing}`
-      : state === "withdrawn"
-        ? `Seal withdrawn by Hisseki moderation · ${backing}`
+    state === "withdrawn"
+      ? `${view.status === "sealed" ? "Seal withdrawn" : "Withdrawn"} by Hisseki moderation · ${backing}`
+      : view.status === "sealed"
+        ? `Sealed by Hisseki · ${backing}`
         : `In process · ${backing} so far`;
   const description = `${lead}, anchored on ${networkLabel(view.network)}. Verify it without an account or wallet.`;
   return {
@@ -52,11 +52,14 @@ export async function generateMetadata({ params }: PageProps<"/w/[artist]/[slug]
 
 type WorkState = "in_process" | "sealed" | "under_review" | "withdrawn";
 
+/**
+ * Moderation is read first: a work in process can be under review or revoked
+ * too. `under_review` and `withdrawn` keep `view.status` for the wording.
+ */
 function workState(view: VerificationView): WorkState {
-  if (view.status !== "sealed") return "in_process";
   if (view.moderation === "revoked") return "withdrawn";
   if (view.moderation === "under_review") return "under_review";
-  return "sealed";
+  return view.status === "sealed" ? "sealed" : "in_process";
 }
 
 export default async function VerificationPage({ params }: PageProps<"/w/[artist]/[slug]">) {
@@ -64,7 +67,7 @@ export default async function VerificationPage({ params }: PageProps<"/w/[artist
   const view = await loadVerification(artist, slug);
 
   const state = workState(view);
-  const sealed = state === "sealed" || state === "under_review";
+  const sealed = view.status === "sealed" && state !== "withdrawn";
   const path = publicPath(artist, slug);
   const url = `${siteUrl()}${path}`;
   const title = view.title ?? "Untitled";
@@ -89,7 +92,7 @@ export default async function VerificationPage({ params }: PageProps<"/w/[artist
         </span>
         <div className="flex items-center gap-2 lg:gap-3">
           <div className="flex items-center gap-2 rounded-full lg:border lg:border-hairline lg:bg-canvas lg:py-1 lg:pr-3 lg:pl-2">
-            <StatePill state={state} />
+            <StatePill state={state} sealedOnChain={view.status === "sealed"} />
             <span className="hidden text-label-s text-secondary lg:inline" aria-hidden>
               ·
             </span>
@@ -97,10 +100,9 @@ export default async function VerificationPage({ params }: PageProps<"/w/[artist
               href={view.contractUrl}
               target="_blank"
               rel="noopener noreferrer"
-              className="hidden items-center gap-1 text-label-s text-verified hover:underline lg:inline-flex"
+              className="hidden items-center gap-1 text-label-s text-secondary hover:text-ink hover:underline lg:inline-flex"
             >
-              <Icon name="shield-check" size={14} />
-              Verified on Stellar
+              Recorded on Stellar
               <Icon name="external-link" size={12} label="opens Stellar Expert in a new tab" />
             </a>
           </div>
@@ -108,11 +110,13 @@ export default async function VerificationPage({ params }: PageProps<"/w/[artist
         </div>
       </header>
 
-      <ModerationBanner state={state} />
+      <FileMismatchBanner files={view.mismatchedFiles} />
+      <ModerationBanner state={state} sealedOnChain={view.status === "sealed"} />
 
       <GalleryProvider
         title={title}
         image={view.heroImage ? { url: view.heroImage.url, width: view.heroImage.width, height: view.heroImage.height } : null}
+        imageWithheld={view.heroCheck === "mismatch"}
         timelapseUrl={view.timelapse?.url ?? null}
         timelapseHash={view.timelapseHash}
         sealed={view.status === "sealed"}
@@ -170,13 +174,14 @@ export default async function VerificationPage({ params }: PageProps<"/w/[artist
   );
 }
 
-function StatePill({ state }: { state: WorkState }) {
+function StatePill({ state, sealedOnChain }: { state: WorkState; sealedOnChain: boolean }) {
   switch (state) {
     case "sealed":
-    case "under_review":
       return <SealedPill />;
+    case "under_review":
+      return sealedOnChain ? <SealedPill /> : <InProcessPill />;
     case "withdrawn":
-      return <NeutralPill>Seal withdrawn</NeutralPill>;
+      return <NeutralPill>{sealedOnChain ? "Seal withdrawn" : "Withdrawn"}</NeutralPill>;
     case "in_process":
       return <InProcessPill />;
   }
@@ -210,7 +215,7 @@ function Backing({ view, state }: { view: VerificationView; state: WorkState }) 
   const span = formatSpan(view.spanSeconds);
   const ledgers = `${view.distinctLedgers} ${view.distinctLedgers === 1 ? "ledger" : "ledgers"}`;
   const milestones = `${view.milestoneCount} ${view.milestoneCount === 1 ? "milestone" : "milestones"}`;
-  const sealed = state === "sealed" || state === "under_review";
+  const sealed = view.status === "sealed" && state !== "withdrawn";
 
   return (
     <>
@@ -225,16 +230,15 @@ function Backing({ view, state }: { view: VerificationView; state: WorkState }) 
           href={view.contractUrl}
           target="_blank"
           rel="noopener noreferrer"
-          className="inline-flex items-center gap-1 rounded-full bg-verified-tint px-3 py-1 text-label-s text-verified"
+          className="inline-flex items-center gap-1 rounded-full border border-hairline bg-canvas px-3 py-1 text-label-s text-secondary"
         >
-          <Icon name="shield-check" size={14} />
-          {state === "in_process" ? "Recorded on Stellar" : "Verified on Stellar"}
+          Recorded on Stellar
           <Icon name="external-link" size={12} label="opens Stellar Expert in a new tab" />
         </a>
       </div>
 
       <dl className="hidden grid-cols-3 overflow-hidden rounded-md border border-hairline bg-canvas lg:grid">
-        <Metric value={String(view.milestoneCount)} unit={view.milestoneCount === 1 ? "milestone" : "milestones"} caption={state === "in_process" ? "so far" : "verified"} />
+        <Metric value={String(view.milestoneCount)} unit={view.milestoneCount === 1 ? "milestone" : "milestones"} caption={view.status === "sealed" ? "recorded" : "so far"} />
         {view.spanSeconds > 0 ? (
           <Metric value={span.value} unit={span.unit} caption="of process" divider />
         ) : (
@@ -276,11 +280,10 @@ function StellarPanel({ view }: { view: VerificationView }) {
 
   return (
     <Disclosure
-      title="Verified on Stellar"
+      title="Recorded on Stellar"
       aside={
         <>
-          <span className="hidden items-center gap-1 text-label-s text-verified sm:inline-flex">
-            <Icon name="check" size={12} />
+          <span className="hidden items-center gap-1 text-label-s text-secondary sm:inline-flex">
             {summary}
           </span>
           {view.network !== "mainnet" && <NeutralPill>{networkLabel(view.network).replace("Stellar ", "")}</NeutralPill>}
@@ -322,20 +325,36 @@ function StellarPanel({ view }: { view: VerificationView }) {
   );
 }
 
-function ModerationBanner({ state }: { state: WorkState }) {
+/**
+ * Loud, first thing on the page: a published file no longer hashes to the
+ * digest anchored on Stellar. The chain record is intact; the file is not.
+ */
+function FileMismatchBanner({ files }: { files: string[] }) {
+  if (files.length === 0) return null;
+  const list = files.length === 1 ? `The ${files[0]}` : `These files (${files.join(", ")})`;
+  return (
+    <div role="alert" className="border-b border-error bg-error-tint px-6 py-3 text-body-s text-error lg:px-12">
+      <strong className="font-semibold">A published file does not match its fingerprint on Stellar.</strong> {list}{" "}
+      stored by Hisseki {files.length === 1 ? "is" : "are"} not the bytes the artist anchored, so{" "}
+      {files.length === 1 ? "it is" : "they are"} not shown and not verified. The on-chain record below is unchanged.
+    </div>
+  );
+}
+
+function ModerationBanner({ state, sealedOnChain }: { state: WorkState; sealedOnChain: boolean }) {
   if (state === "under_review") {
     return (
       <div role="status" className="border-b border-hairline bg-review-tint px-6 py-3 text-body-s text-review lg:px-12">
         <strong className="font-semibold">Under review.</strong> A moderator is checking reports about this work. The on-chain
-        record below is unchanged, and the seal stands until a decision is made.
+        record below is unchanged{sealedOnChain ? ", and the seal stands until a decision is made" : ""}.
       </div>
     );
   }
   if (state === "withdrawn") {
     return (
       <div role="status" className="border-b border-hairline bg-subtle px-6 py-3 text-body-s text-ink lg:px-12">
-        <strong className="font-semibold">Seal withdrawn by Hisseki moderation.</strong> Stellar is immutable, so the on-chain
-        evidence stays visible, but Hisseki no longer vouches for this process.
+        <strong className="font-semibold">{sealedOnChain ? "Seal withdrawn" : "Withdrawn"} by Hisseki moderation.</strong>{" "}
+        Stellar is immutable, so the on-chain evidence stays visible, but Hisseki no longer vouches for this process.
       </div>
     );
   }

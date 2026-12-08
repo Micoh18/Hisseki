@@ -2,6 +2,7 @@ import { cacheLife, cacheTag } from "next/cache";
 import { notFound } from "next/navigation";
 import { lookupWork } from "@/lib/hisseki";
 import { lookupOffchainWork } from "@/lib/offchain";
+import { checkViewFiles } from "@/lib/verification-checks";
 import { buildVerificationView, type VerificationView } from "@/lib/verification-view";
 import { workTag } from "@/lib/work-tag";
 
@@ -52,7 +53,9 @@ async function readVerification(artist: string, slug: string): Promise<Verificat
   const [chain, offchain] = await Promise.all([lookupWork(artist, slug), lookupOffchainWork(artist, slug)]);
   if (chain.kind !== "found") return null;
   if (offchain.kind === "found" && offchain.work.moderation === "hidden") return null;
-  return buildVerificationView(chain.timeline, artist, slug, offchain);
+  // Every published file is re-hashed before the page renders, so a mismatch can
+  // be shown at the top and a mismatching file is never used as the artwork.
+  return checkViewFiles(buildVerificationView(chain.timeline, artist, slug, offchain));
 }
 
 /** Same as `readVerification`, but answers 404 for missing, invalid or hidden works. */

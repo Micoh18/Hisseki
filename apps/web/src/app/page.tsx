@@ -9,7 +9,7 @@ import { SiteNav } from "@/components/landing/site-nav";
 import { chainEnv } from "@/lib/env";
 
 const DESCRIPTION =
-  "Hisseki shows that an artwork grew from a human process over hours or days. Anyone can check it from a link or QR code, without an account.";
+  "Hisseki records an ordered, timestamped creative process: codes derived from Stellar ledgers, written on the canvas and anchored hours or days apart. Anyone can check it from a link or QR code, without an account.";
 
 export const metadata: Metadata = {
   title: { absolute: "Hisseki — Proof of Human Process" },
@@ -18,7 +18,7 @@ export const metadata: Metadata = {
   openGraph: {
     type: "website",
     siteName: "Hisseki",
-    title: "The stroke can be imitated. The trail cannot.",
+    title: "The stroke can be imitated. The trail takes time.",
     description: DESCRIPTION,
     url: "/",
   },

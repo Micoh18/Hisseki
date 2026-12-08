@@ -41,7 +41,10 @@ export async function relay(request: RelayRequest): Promise<RelaySuccess> {
     const code = failure?.code ?? "relayer_failed";
     const message = failure?.message ?? `The relay answered with HTTP ${response.status}.`;
     if (isHissekiCode(code)) throw new HissekiProtocolError(code, message);
-    throw new WalletError("relayer", message);
+    const retryAfter = Number(response.headers.get("retry-after"));
+    throw new WalletError("relayer", message, {
+      retryAfterSeconds: response.status === 429 && retryAfter > 0 ? retryAfter : undefined,
+    });
   }
   const success = body as Partial<RelaySuccess>;
   if (typeof success.hash !== "string" || !/^[0-9a-f]{64}$/i.test(success.hash)) {

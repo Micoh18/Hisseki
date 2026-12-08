@@ -2,7 +2,7 @@ import "server-only";
 import { HissekiProtocolError, OpenZeppelinRelayerAdapter, networkDefaults } from "@hisseki/sdk";
 import { chainEnv } from "@/lib/env";
 import { CANONICAL_WALLET_WASM_HASH } from "@/lib/wallet/config";
-import { RateLimiter, clientIp } from "@/lib/wallet/rate-limit";
+import { RateLimiter, clientIp, envLimit, waitPhrase } from "@/lib/wallet/rate-limit";
 import { canonicalDeployer, evaluateRelayRequest, type RelayPolicy } from "@/lib/wallet/relay-policy";
 import type { RelayFailure, RelaySuccess } from "@/lib/wallet/relay-protocol";
 import { refreshPublicWork } from "@/lib/work-tag";
@@ -15,10 +15,12 @@ import { refreshPublicWork } from "@/lib/work-tag";
 
 const MAX_BODY_BYTES = 64 * 1024;
 
-// Per IP and per server instance. Contract calls: a full work is ~2 + 2 per milestone.
-const invokeLimiter = new RateLimiter(40, 10 * 60 * 1000);
-// Account creation costs ~0.5 XLM in fees; keep it scarce.
-const deployLimiter = new RateLimiter(3, 60 * 60 * 1000);
+// Per IP and per server instance, configurable (see .env.example). A venue
+// shares one IP, so the defaults allow a room of artists, not one person.
+// Contract calls: a full work is ~2 + 2 per milestone, plus code requests.
+const invokeLimiter = new RateLimiter(envLimit("RELAY_CALLS_PER_10_MIN", 300), 10 * 60 * 1000);
+// Account creation costs ~0.5 XLM in fees each; still bounded.
+const deployLimiter = new RateLimiter(envLimit("RELAY_ACCOUNTS_PER_HOUR", 30), 60 * 60 * 1000);
 
 /** Channels confirms inclusion before answering, which can take a few ledgers. */
 export const maxDuration = 60;
@@ -72,7 +74,10 @@ export async function POST(request: Request): Promise<Response> {
   const ip = clientIp(request.headers);
   const wait = (decision.kind === "deploy" ? deployLimiter : invokeLimiter).take(ip);
   if (wait > 0) {
-    return fail(429, "rate_limited", "Too many requests. Try again later.", { "Retry-After": String(wait) });
+    const what = decision.kind === "deploy" ? "Too many new accounts" : "Too many requests";
+    return fail(429, "rate_limited", `${what} from this connection. Try again in ${waitPhrase(wait)}.`, {
+      "Retry-After": String(wait),
+    });
   }
 
   const chain = chainEnv();

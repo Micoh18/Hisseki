@@ -4,14 +4,14 @@ import { Suspense, type ReactNode } from "react";
 import { SealedBadge } from "@/components/ui/brand";
 import { buttonClass } from "@/components/ui/button";
 import { Icon } from "@/components/ui/icon";
-import { CodePill, InProcessPill, SealedPill, VerifiedPill } from "@/components/ui/pills";
+import { CodePill, ErrorPill, InProcessPill, NeutralPill, SealedPill, VerifiedPill } from "@/components/ui/pills";
 import { siteUrl } from "@/lib/env";
 import { formatGap, formatLedgerTime, formatMedium, milestoneTitle, shortAddress } from "@/lib/format";
 import { networkLabel } from "@/lib/hisseki";
 import type { TimelineEntry, VerificationView } from "@/lib/verification-view";
 import { loadDemoWork } from "./demo-work";
 import { ProcessVideo, type LandingVideo } from "./media";
-import { ChallengeStamp, Container, SectionHead, qrDataUri, spanLabel } from "./primitives";
+import { ChallengeStamp, Container, SectionHead, StampCaption, qrDataUri, spanLabel } from "./primitives";
 
 function isSealed(view: VerificationView) {
   return view.status === "sealed" && view.moderation !== "revoked";
@@ -39,12 +39,12 @@ async function ThesisTrailData() {
 
   return (
     <div className="flex flex-col gap-2">
-      <p className="text-mono-xs text-secondary">Live from the demo work · read from {networkLabel(view.network)}</p>
+      <p className="text-mono-xs text-secondary">Live from the demo work · codes read from {networkLabel(view.network)}</p>
       <Link
         href={demo.path}
         className="flex flex-wrap items-center gap-2.5 rounded-md border border-hairline bg-archive px-4 py-3 hover:border-strong"
       >
-        <span className="sr-only">Open the demo work&apos;s verified timeline:</span>
+        <span className="sr-only">Open the demo work&apos;s process record:</span>
         {entries.map((entry, i) => (
           <span key={`${entry.kind}-${entry.ordinal}`} className="flex items-center gap-2.5">
             {i > 0 && (
@@ -217,7 +217,7 @@ async function VerificationPreviewData() {
           id="preview-title"
           eyebrow="Public verification"
           title="Anyone can check it. No account, no wallet."
-          lead="This is the link you share with clients, galleries and contests. The record below is read live from Stellar."
+          lead="This is the link you share with clients, galleries and contests. Codes, ledgers and times below are read live from Stellar; the title, artist name and image come from Hisseki's database, and the image is re-hashed against its fingerprint on Stellar before it is shown."
         />
 
         <div className="overflow-hidden rounded-lg border border-hairline bg-canvas shadow-gallery">
@@ -237,10 +237,9 @@ async function VerificationPreviewData() {
               href={view.contractUrl}
               target="_blank"
               rel="noopener noreferrer"
-              className="ml-auto hidden items-center gap-1 rounded-full bg-verified-tint px-2.5 py-1 text-label-s text-verified hover:underline sm:inline-flex"
+              className="ml-auto hidden items-center gap-1 rounded-full border border-hairline bg-canvas px-2.5 py-1 text-label-s text-secondary hover:underline sm:inline-flex"
             >
-              <Icon name="shield-check" size={14} />
-              Verified on Stellar
+              Recorded on Stellar
               <Icon name="external-link" size={12} />
             </a>
           </div>
@@ -249,22 +248,19 @@ async function VerificationPreviewData() {
             className={`grid gap-8 p-5 lg:p-8 ${view.heroImage ? "lg:grid-cols-[360px_minmax(0,1fr)_248px]" : "lg:grid-cols-[minmax(0,1fr)_248px]"}`}
           >
             {view.heroImage && (
-              <div className="relative aspect-[6/5] overflow-hidden rounded-xs bg-subtle">
-                <Image
-                  src={view.heroImage.url}
-                  alt={view.title ? `${view.title}, final export` : "Final export of the demo work"}
-                  fill
-                  unoptimized
-                  sizes="(min-width: 1024px) 360px, 100vw"
-                  className="object-cover"
-                />
-                {view.heroChallengeCode && view.heroLedger !== null && (
-                  <ChallengeStamp
-                    size="compact"
-                    code={view.heroChallengeCode}
-                    ledger={view.heroLedger}
-                    className="absolute right-3 bottom-3"
+              <div className="flex flex-col gap-3">
+                <div className="relative aspect-[6/5] overflow-hidden rounded-xs bg-subtle">
+                  <Image
+                    src={view.heroImage.url}
+                    alt={view.title ? `${view.title}, final export` : "Final export of the demo work"}
+                    fill
+                    unoptimized
+                    sizes="(min-width: 1024px) 360px, 100vw"
+                    className="object-cover"
                   />
+                </div>
+                {view.heroChallengeCode && view.heroLedger !== null && (
+                  <StampCaption code={view.heroChallengeCode} ledger={view.heroLedger} />
                 )}
               </div>
             )}
@@ -280,16 +276,16 @@ async function VerificationPreviewData() {
               </div>
 
               <dl className="grid grid-cols-3 overflow-hidden rounded-md border border-hairline bg-archive">
-                <Metric value={`${milestones} ${milestones === 1 ? "milestone" : "milestones"}`} caption="verified" />
+                <Metric value={`${milestones} ${milestones === 1 ? "milestone" : "milestones"}`} caption="on Stellar" />
                 <Metric value={`${span.value} ${span.unit}`} caption="of process" divider />
                 <Metric
                   value={`${view.distinctLedgers} ${view.distinctLedgers === 1 ? "ledger" : "ledgers"}`}
-                  caption="on Stellar"
+                  caption="distinct"
                   divider
                 />
               </dl>
 
-              <ol className="flex flex-col" aria-label="Verified process timeline">
+              <ol className="flex flex-col" aria-label="Process timeline">
                 {shown.map((entry, i) => (
                   <PreviewEntry key={`${entry.kind}-${entry.ordinal}`} entry={entry} isLast={i === shown.length - 1} />
                 ))}
@@ -343,7 +339,15 @@ function PreviewEntry({ entry, isLast }: { entry: TimelineEntry; isLast: boolean
           <h4 className="text-label-m text-ink">
             M{entry.ordinal} · {milestoneTitle(entry.label)}
           </h4>
-          {seal ? <SealedPill size="xs" /> : <VerifiedPill />}
+          {seal ? (
+            <SealedPill size="xs" />
+          ) : entry.imageCheck === "match" ? (
+            <VerifiedPill>File verified</VerifiedPill>
+          ) : entry.imageCheck === "mismatch" ? (
+            <ErrorPill>File mismatch</ErrorPill>
+          ) : (
+            <NeutralPill>Recorded</NeutralPill>
+          )}
         </div>
         <p className="text-mono-s text-secondary">
           <time dateTime={new Date(entry.timestamp * 1000).toISOString()}>{formatLedgerTime(entry.timestamp)}</time>

@@ -21,10 +21,12 @@ async function call<T>(path: string, init?: RequestInit): Promise<T> {
     | (T & { error?: { code?: string; message?: string } })
     | null;
   if (!response.ok) {
+    const retryAfter = Number(response.headers.get("retry-after"));
     throw new ApiFailure(
       response.status,
       body?.error?.code ?? "http_error",
       body?.error?.message ?? `HTTP ${response.status}`,
+      retryAfter > 0 ? retryAfter : undefined,
     );
   }
   return body as T;
@@ -52,7 +54,8 @@ function cachedProof(address: string): string | null {
   return null;
 }
 
-function forgetProof() {
+/** Drops the cached proof of control (sign-out). */
+export function forgetProof() {
   try {
     sessionStorage.removeItem(PROOF_KEY);
   } catch {

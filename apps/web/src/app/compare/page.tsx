@@ -6,13 +6,13 @@ import { ButtonLink } from "@/components/ui/button";
 import { Icon } from "@/components/ui/icon";
 import { InProcessPill } from "@/components/ui/pills";
 import { loadDemoWork } from "@/components/landing/demo-work";
-import { ChallengeStamp, spanLabel } from "@/components/landing/primitives";
+import { StampCaption, spanLabel } from "@/components/landing/primitives";
 import { demoEnv, siteUrl } from "@/lib/env";
 import { networkLabel } from "@/lib/hisseki";
 
 export const metadata: Metadata = {
   title: "AI image vs. human process",
-  description: "Five seconds and no trail, next to a real artwork whose process is verified on Stellar.",
+  description: "Five seconds and no trail, next to a real artwork whose process is recorded on Stellar.",
   alternates: { canonical: "/compare" },
 };
 
@@ -120,10 +120,10 @@ async function RealSide({ artworkOverride }: { artworkOverride: string | null })
           sizes="(min-width: 1024px) 560px, 100vw"
           className="object-cover"
         />
-        {view.heroChallengeCode && view.heroLedger !== null && (
-          <ChallengeStamp size="compact" code={view.heroChallengeCode} ledger={view.heroLedger} className="absolute right-2.5 bottom-3" />
-        )}
       </div>
+      {view.heroChallengeCode && view.heroLedger !== null && (
+        <StampCaption code={view.heroChallengeCode} ledger={view.heroLedger} />
+      )}
       <Caption
         overline={author ? `Real artwork by ${author}` : "Real artwork"}
         overlineTone="text-verified"
@@ -132,7 +132,7 @@ async function RealSide({ artworkOverride }: { artworkOverride: string | null })
         seal={sealed}
         cta={
           <ButtonLink href={path} kind="ink" size="l">
-            See the verified timeline
+            See the process record
             <Icon name="arrow-right" size={18} />
           </ButtonLink>
         }
@@ -149,7 +149,7 @@ async function RealSide({ artworkOverride }: { artworkOverride: string | null })
           {milestones} {milestones === 1 ? "milestone" : "milestones"}
         </Chip>
         <Chip verified>
-          {spanText} verified on {networkLabel(view.network)}
+          {spanText} recorded on {networkLabel(view.network)}
         </Chip>
       </Caption>
     </>

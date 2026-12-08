@@ -61,7 +61,7 @@ export function VerifyForm() {
         </button>
       </div>
       {error && (
-        <p id="verify-error" className="text-body-s text-vermilion">
+        <p id="verify-error" className="text-body-s text-error">
           {error}
         </p>
       )}

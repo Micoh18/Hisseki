@@ -16,9 +16,8 @@ export default function LoginPage() {
   return (
     <div className="flex min-h-dvh flex-col bg-archive">
       <header className="flex items-center justify-between gap-4 px-4 py-4 md:px-12 md:py-6">
-        <Link href="/" className="rounded-xs focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink">
-          <Lockup />
-        </Link>
+        {/* Lockup is already a link home; wrapping it nested <a> in <a> (hydration error #418). */}
+        <Lockup />
         <Link
           href="/"
           className="hidden items-center gap-1 rounded-xs text-label-s text-ink hover:underline focus-visible:outline-2 focus-visible:outline-ink sm:inline-flex"
@@ -32,7 +31,7 @@ export default function LoginPage() {
         <section className="flex w-full max-w-[480px] flex-col items-center gap-6 rounded-xl border border-hairline bg-canvas px-6 py-10 shadow-[0_8px_24px_rgba(20,20,19,0.06)] md:px-12">
           <Seal size={64} />
           <div className="flex flex-col items-center gap-3 text-center">
-            <p className="text-overline text-vermilion">Artist access</p>
+            <p className="text-overline text-secondary">Artist access</p>
             <h1 className="text-display-l text-ink">Protect the process of your work.</h1>
             <p className="text-body-m text-secondary">No passwords, nothing to install, nothing to pay.</p>
           </div>

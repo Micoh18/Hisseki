@@ -96,14 +96,23 @@ export function ChallengeStamp({
   );
 }
 
-/**
- * Process span for headlines. The shared formatSpan rounds anything under a
- * minute up to "1 minute"; a demo must not overstate its own record.
- */
+/** Process span for headlines, rounded down (see formatSpan): a demo must not overstate its own record. */
 export function spanLabel(seconds: number): { value: string; unit: string } {
   const s = Math.max(0, Math.floor(seconds));
   if (s < 60) return { value: String(s), unit: s === 1 ? "second" : "seconds" };
   return formatSpan(s);
+}
+
+/** Caption under an artwork: the stamp is drawn by Hisseki from the chain, not part of the image. */
+export function StampCaption({ code, ledger }: { code: string; ledger: number }) {
+  return (
+    <div className="flex flex-wrap items-center gap-2.5">
+      <ChallengeStamp size="compact" code={code} ledger={ledger} />
+      <p className="min-w-0 flex-1 text-body-s text-secondary">
+        Last challenge on Stellar. Shown by Hisseki from the chain record, not part of the image above.
+      </p>
+    </div>
+  );
 }
 
 export async function qrDataUri(url: string): Promise<string> {

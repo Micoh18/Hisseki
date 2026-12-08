@@ -73,7 +73,7 @@ What the relay pays for (`relay-policy.ts`); everything else gets a 403, so the 
 - **Hisseki call:** `invokeContract` on the configured Hisseki contract, function `open_work`, `issue_challenge`, `record_milestone` or `seal_work` (never admin functions). There must be 1–2 address-credential auth entries, each rooted at exactly that call, with no sub-invocations.
 - **Wallet deployment:** `createContractV2` from passkey-kit's canonical deployer (`sha256("kalepail")` seed) with the configured wallet WASM hash. There must be exactly one auth entry, from that deployer, covering exactly this deployment.
 
-Rate limits are per IP and per server instance: 40 calls per 10 minutes, and 3 account creations per hour (a deployment costs about 0.5 testnet XLM in fees). They live in memory, so N instances allow up to N times that. Put the platform firewall or a shared store in front for real traffic.
+Rate limits are per IP and per server instance: by default 300 calls per 10 minutes (`RELAY_CALLS_PER_10_MIN`) and 30 account creations per hour (`RELAY_ACCOUNTS_PER_HOUR`; a deployment costs about 0.5 testnet XLM in fees). A venue Wi-Fi puts every visitor behind one IP, so keep them high for a live demo. The 429 message and `Retry-After` say how long to wait. They live in memory, so N instances allow up to N times that. Put the platform firewall or a shared store in front for real traffic.
 
 ## Proof of control (Contract B `proof`)
 

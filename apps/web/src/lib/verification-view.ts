@@ -1,6 +1,13 @@
 import type { HissekiNetwork, VerificationTimeline } from "@hisseki/sdk";
 import { ledgerUrl } from "./hisseki";
-import type { EvidenceFile, ModerationState, OffchainLookup, TimelapseMarker } from "./offchain";
+import type { EvidenceFile, HashCheck, ModerationState, OffchainLookup, TimelapseMarker } from "./offchain";
+
+/**
+ * Result of re-hashing a published file against the digest anchored on-chain.
+ * `unchecked` means the view was built without the check (see `checkViewFiles`);
+ * only `match` may ever be presented as "verified".
+ */
+export type FileCheck = HashCheck | "unchecked";
 
 /** One row of the public timeline: an on-chain milestone or the closing seal. */
 export interface TimelineEntry {
@@ -26,6 +33,8 @@ export interface TimelineEntry {
   hashes: { label: string; sha256: string }[];
   /** Off-chain file whose bytes should hash to the first anchored digest. */
   image: EvidenceFile | null;
+  /** Re-hash result for `image`; null when no file was published for this entry. */
+  imageCheck: FileCheck | null;
   marker: TimelapseMarker | null;
 }
 
@@ -47,8 +56,16 @@ export interface VerificationView {
   distinctLedgers: number;
   /** Milestones recorded on-chain (the seal is not counted). */
   milestoneCount: number;
-  /** Final export when sealed, otherwise the latest milestone capture. */
+  /**
+   * Final export when sealed, otherwise the latest milestone capture. Null when
+   * that file is missing or its bytes do not match the anchored digest: a
+   * mismatching file is never shown as the artwork.
+   */
   heroImage: EvidenceFile | null;
+  /** Re-hash result for `heroImage` (or for the withheld file when it mismatched). */
+  heroCheck: FileCheck | null;
+  /** Published files whose bytes do not match the digest on Stellar, e.g. "M2 capture". */
+  mismatchedFiles: string[];
   heroChallengeCode: string | null;
   heroLedger: number | null;
   timelapse: EvidenceFile | null;
@@ -94,6 +111,7 @@ export function buildVerificationView(
         sha256,
       })),
       image: captureFor(milestone.index),
+      imageCheck: captureFor(milestone.index) ? "unchecked" : null,
       marker: markerFor(milestone.index),
     };
   });
@@ -119,6 +137,7 @@ export function buildVerificationView(
       gapSeconds: last ? seal.sealedAt - last.timestamp : null,
       hashes,
       image: finalExport,
+      imageCheck: finalExport ? "unchecked" : null,
       marker: markerFor(null),
     });
   }
@@ -144,11 +163,38 @@ export function buildVerificationView(
     distinctLedgers: new Set(entries.map((entry) => entry.ledger)).size,
     milestoneCount: timeline.milestones.length,
     heroImage: heroEntry?.image ?? null,
+    heroCheck: heroEntry?.imageCheck ?? null,
+    mismatchedFiles: [],
     heroChallengeCode: heroEntry?.challengeCode ?? null,
     heroLedger: heroEntry?.ledger ?? null,
     timelapse: fileOf("timelapse"),
     timelapseHash: seal?.timelapseHash ?? null,
     offchainAvailable: offchain.kind !== "unconfigured",
     registeredInStudio: offchain.kind === "found",
+  };
+}
+
+/** Human label for the file attached to an entry, e.g. "M2 capture" or "final export". */
+export function entryFileLabel(entry: Pick<TimelineEntry, "kind" | "ordinal">): string {
+  return entry.kind === "seal" ? "final export" : `M${entry.ordinal} capture`;
+}
+
+/**
+ * Applies re-hash results (one per entry, in order; null for entries without a
+ * file) to a view. Pure, so the rules are testable without the network:
+ * - every entry carries its own result;
+ * - a hero file that mismatches is withdrawn from `heroImage`;
+ * - every mismatching file is listed in `mismatchedFiles` for the page banner.
+ */
+export function applyFileChecks(view: VerificationView, checks: (HashCheck | null)[]): VerificationView {
+  const entries = view.entries.map((entry, i) => ({ ...entry, imageCheck: entry.image ? (checks[i] ?? "unavailable") : null }));
+  const heroEntry = entries.find((entry) => entry.kind === "seal") ?? entries.filter((entry) => entry.kind === "milestone").at(-1) ?? null;
+  const heroCheck = heroEntry?.imageCheck ?? null;
+  return {
+    ...view,
+    entries,
+    heroImage: heroCheck === "mismatch" ? null : (heroEntry?.image ?? null),
+    heroCheck,
+    mismatchedFiles: entries.filter((entry) => entry.imageCheck === "mismatch").map(entryFileLabel),
   };
 }
