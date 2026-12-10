@@ -1,13 +1,19 @@
 import type { NextRequest } from "next/server";
 import type { VerificationTimeline } from "@hisseki/sdk";
 import { lookupWork } from "@/lib/hisseki";
-import { json, route } from "@/lib/server/http";
+import { errorResponse, json, route } from "@/lib/server/http";
 import { serviceSupabase } from "@/lib/server/supabase";
 import { address } from "@/lib/server/validate";
+import { RateLimiter, clientIp, envLimit, waitPhrase } from "@/lib/wallet/rate-limit";
 
 /** Chain reads run with this much parallelism. */
 const CHAIN_CONCURRENCY = 6;
 const MAX_WORKS = 200;
+
+// No proof is asked here (the list is public data), and one request can cost a
+// database read plus MAX_WORKS chain reads. Per IP and per server instance,
+// like the relay limits; the studio calls this once per visit to the list.
+const limiter = new RateLimiter(envLimit("STUDIO_WORKS_PER_10_MIN", 120), 10 * 60 * 1000);
 
 type ChainState =
   | { state: "found"; status: VerificationTimeline["status"]; milestoneCount: number; openedAt: number; sealedAt: number | null; spanSeconds: number }
@@ -50,8 +56,16 @@ async function mapLimited<T, R>(items: T[], limit: number, fn: (item: T) => Prom
  * The artist's registered works, newest first, each merged with its on-chain
  * status. Works opened on-chain but never registered here are not listed:
  * the contract cannot be enumerated by artist.
+ *
+ * 429 rate_limited (with Retry-After) over the per-IP limit.
  */
 export const GET = route("GET /api/studio/works", async (request: NextRequest) => {
+  const wait = limiter.take(clientIp(request.headers));
+  if (wait > 0) {
+    return errorResponse(429, "rate_limited", `Too many requests from this connection. Try again in ${waitPhrase(wait)}.`, {
+      "retry-after": String(wait),
+    });
+  }
   const artist = address(request.nextUrl.searchParams.get("artist"), "artist");
 
   const { data, error } = await serviceSupabase()

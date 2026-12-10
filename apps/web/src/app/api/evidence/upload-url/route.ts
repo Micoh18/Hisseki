@@ -1,8 +1,15 @@
 import { EVIDENCE_BUCKET } from "@/lib/offchain";
-import { evidencePath } from "@/lib/server/evidence";
-import { json, readJsonObject, route } from "@/lib/server/http";
+import { anchoredDigests, evidencePath } from "@/lib/server/evidence";
+import { ApiError, json, readJsonObject, route } from "@/lib/server/http";
 import { assertProofOfControl } from "@/lib/server/proof";
 import { serviceSupabase } from "@/lib/server/supabase";
+import {
+  MAX_OPEN_UPLOADS_PER_WORK,
+  SIGNED_UPLOAD_TTL_SECONDS,
+  claimUploadTicket,
+  releaseUploadTicket,
+  sweepOrphans,
+} from "@/lib/server/uploads";
 import {
   address,
   byteSizeFor,
@@ -11,17 +18,22 @@ import {
   mimeTypeFor,
   proofString,
   slug,
+  storageSlug,
 } from "@/lib/server/validate";
-import { requireWritableWork } from "@/lib/server/works";
-
-/** Supabase Storage fixes signed upload tokens at 2 hours; it cannot be shortened per URL. */
-const SIGNED_UPLOAD_TTL_SECONDS = 2 * 60 * 60;
+import { requireChainWork, requireWritableWork } from "@/lib/server/works";
 
 /**
  * POST /api/evidence/upload-url { artist, slug, kind, milestoneIndex?, mimeType, byteSize, proof }
  * Returns a signed upload URL bound to one fresh object key. Upload the file
  * there (PUT with the file as the body, or `uploadToSignedUrl(storagePath, token, file)`),
  * then register it with POST /api/evidence.
+ *
+ * The bucket is public and the URL cannot enforce what is uploaded, so a URL
+ * is issued only where a verified file can follow (see lib/server/uploads.ts):
+ * 409 already_registered · 409 not_anchored_yet (the slot has no digest on
+ * Stellar yet; anchor it first, or retry while the chain catches up) ·
+ * 422 not_anchored (the seal anchors no timelapse) · 429 upload_limit (too
+ * many unfinished uploads for this work).
  */
 export const POST = route("POST /api/evidence/upload-url", async (request: Request) => {
   const body = await readJsonObject(request);
@@ -32,11 +44,41 @@ export const POST = route("POST /api/evidence/upload-url", async (request: Reque
   const mimeType = mimeTypeFor(evidenceKind, body.mimeType);
   const byteSize = byteSizeFor(evidenceKind, body.byteSize);
   await assertProofOfControl(artist, proofString(body.proof));
-  await requireWritableWork(artist, workSlug);
+  const work = await requireWritableWork(artist, workSlug);
+  const supabase = serviceSupabase();
+
+  let slotQuery = supabase.from("evidence_files").select("id").eq("work_id", work.id).eq("kind", evidenceKind);
+  slotQuery = milestoneIndex === null ? slotQuery : slotQuery.eq("milestone_index", milestoneIndex);
+  const { data: slot, error: slotError } = await slotQuery.maybeSingle();
+  if (slotError) throw new Error(`evidence read failed: ${slotError.message}`);
+  if (slot) throw new ApiError(409, "already_registered", "A file is already registered for this slot.");
+
+  const anchor = anchoredDigests(await requireChainWork(artist, workSlug), evidenceKind, milestoneIndex);
+  if (anchor.kind === "not_yet") throw new ApiError(409, "not_anchored_yet", anchor.reason);
+  if (anchor.digests.length === 0) {
+    throw new ApiError(422, "not_anchored", "The seal anchors no timelapse for this work.");
+  }
+
+  // Clear this work's leftovers first. Best effort: a failed sweep must not block an upload.
+  try {
+    await sweepOrphans({ workId: work.id, prefix: `${artist}/${storageSlug(workSlug)}/` });
+  } catch (error) {
+    console.error("[api] orphan sweep failed:", error instanceof Error ? error.message : error);
+  }
 
   const storagePath = evidencePath(artist, workSlug, evidenceKind, milestoneIndex, mimeType);
-  const { data, error } = await serviceSupabase().storage.from(EVIDENCE_BUCKET).createSignedUploadUrl(storagePath);
-  if (error) throw new Error(`signed upload URL failed: ${error.message}`);
+  if ((await claimUploadTicket(work.id, storagePath)) === "limit") {
+    throw new ApiError(
+      429,
+      "upload_limit",
+      `This work already has ${MAX_OPEN_UPLOADS_PER_WORK} unfinished uploads. Finish one, or wait for them to expire (2 hours).`,
+    );
+  }
+  const { data, error } = await supabase.storage.from(EVIDENCE_BUCKET).createSignedUploadUrl(storagePath);
+  if (error) {
+    await releaseUploadTicket(storagePath);
+    throw new Error(`signed upload URL failed: ${error.message}`);
+  }
 
   return json(
     {

@@ -59,6 +59,9 @@ const API: Record<string, string> = {
   work_not_on_chain: "This work is still being created. Wait a few seconds and try again.",
   artist_not_registered: "Add your artist name on the Account page first, then try again.",
   rate_limited: "Too many attempts from this connection. Wait a few minutes and try again.",
+  upload_limit: "This work has too many unfinished uploads. Wait a couple of hours and try again.",
+  upload_expired: "This upload took too long. Try again.",
+  not_anchored_yet: "This step is still being saved. Wait a few seconds and try again.",
 };
 
 function rateLimited(retryAfterSeconds: number | undefined): string {
@@ -96,8 +99,9 @@ export function artistMessage(error: unknown): string {
     }
   }
   if (error instanceof ApiFailure) {
-    if (error.code === "rate_limited" || error.status === 429) return rateLimited(error.retryAfterSeconds);
+    if (error.code === "rate_limited") return rateLimited(error.retryAfterSeconds);
     if (API[error.code]) return API[error.code];
+    if (error.status === 429) return rateLimited(error.retryAfterSeconds);
     if (error.status === 0) return API.chain_unavailable;
     if (error.status >= 500) return "Hisseki could not save this right now. Try again in a moment.";
     return "Something went wrong with this step. Try again.";

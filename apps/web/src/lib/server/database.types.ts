@@ -198,6 +198,33 @@ export type Database = {
           },
         ]
       }
+      upload_tickets: {
+        Row: {
+          created_at: string
+          storage_path: string
+          work_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          created_at?: string
+          storage_path: string
+          work_id: string
+        }
+        Update: {
+          created_at?: string
+          storage_path?: string
+          work_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "upload_tickets_work_id_fkey"
+            columns: ["work_id"]
+            isOneToOne: false
+            referencedRelation: "works"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       works: {
         Row: {
           artist_address: string
@@ -248,6 +275,17 @@ export type Database = {
           created_at: string
           name: string
         }[]
+      }
+      evidence_orphans_under: {
+        Args: { older_than?: string; prefix: string }
+        Returns: {
+          created_at: string
+          name: string
+        }[]
+      }
+      open_upload_tickets: {
+        Args: { within?: string; work: string }
+        Returns: number
       }
       replace_timelapse_markers: {
         Args: { p_markers: Json; p_work_id: string }

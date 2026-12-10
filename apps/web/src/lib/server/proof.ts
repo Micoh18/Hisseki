@@ -13,6 +13,7 @@ import {
 } from "./stellar";
 import { networkDefaults } from "@hisseki/sdk";
 import { chainEnv } from "../env";
+import { failedWithContractError } from "../simulation-error";
 import { ApiError } from "./http";
 
 /**
@@ -33,6 +34,10 @@ import { ApiError } from "./http";
  *    `Error(Contract, #2)` (WorkNotFound). A bad signature fails inside
  *    `require_auth` (Auth / check_auth error). Account contracts run their own
  *    `__check_auth`, so passkeys work without special cases.
+ *  - Only the host error itself counts: the simulation must have ended with
+ *    exactly `HostError: Error(Contract, #2)`. The same text further down the
+ *    message (an event log repeats the signature the caller sent and errors
+ *    raised by the account contract) proves nothing. See ../simulation-error.ts.
  *  - Submitting the signed entry on-chain only produces a failed transaction:
  *    the proof grants nothing on Stellar.
  *  - The entry is bound to this network and contract by the signature payload,
@@ -51,7 +56,7 @@ const PROOF_FUNCTION = "issue_challenge";
 const PROOF_SLUG_PREFIX = "hisseki-proof-";
 const PROOF_SLUG_RE = /^hisseki-proof-[0-9a-f]{32}$/;
 /** Contract error code of `HissekiError::WorkNotFound`. */
-const WORK_NOT_FOUND = "Error(Contract, #2)";
+const WORK_NOT_FOUND_CODE = 2;
 
 interface ChainContext {
   server: rpc.Server;
@@ -212,7 +217,7 @@ export async function assertProofOfControl(addressValue: string, proof: string):
 
   const simulation = await server.simulateTransaction(tx, undefined, "enforce");
   const passedAuth = rpc.Api.isSimulationError(simulation)
-    ? simulation.error.includes(WORK_NOT_FOUND)
+    ? failedWithContractError(simulation.error, WORK_NOT_FOUND_CODE)
     : rpc.Api.isSimulationSuccess(simulation);
   if (!passedAuth) invalid("proof signature was rejected by the account.");
 

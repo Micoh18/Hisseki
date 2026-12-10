@@ -1,12 +1,13 @@
 import { EVIDENCE_BUCKET } from "@/lib/offchain";
 import {
   anchoredDigests,
-  deleteStoredObject,
+  deleteUnlessRegistered,
   digestStoredObject,
   parseEvidencePath,
 } from "@/lib/server/evidence";
 import { ApiError, json, readJsonObject, route } from "@/lib/server/http";
 import { serviceSupabase } from "@/lib/server/supabase";
+import { uploadTicketState } from "@/lib/server/uploads";
 import type { Database } from "@/lib/server/database.types";
 import {
   KIND_RULES,
@@ -40,9 +41,13 @@ function present(row: EvidenceRow) {
   };
 }
 
-/** Deletes the uploaded object, then fails. Nothing unverified stays in the public bucket. */
+/**
+ * Deletes the uploaded object, then fails. Nothing unverified stays in the
+ * public bucket, and nothing registered is ever deleted: a concurrent request
+ * may have registered this very path since this one last looked.
+ */
 async function reject(path: string, status: number, code: string, message: string): Promise<never> {
-  await deleteStoredObject(path);
+  await deleteUnlessRegistered(path);
   throw new ApiError(status, code, message);
 }
 
@@ -55,7 +60,9 @@ async function reject(path: string, status: number, code: string, message: strin
  * type and size are never trusted.
  *
  * 201 registered · 200 already registered (same path) · 404 object missing ·
- * 409 not anchored yet / slot taken / work not registered · 413 too large ·
+ * 409 not anchored yet / slot taken / work not registered · 409 upload_expired
+ * (the path's upload URL was issued too long ago, or not by this server; the
+ * orphan sweep owns such objects, see lib/server/uploads.ts) · 413 too large ·
  * 415 not an accepted image/video · 422 bytes do not match the chain.
  */
 export const POST = route("POST /api/evidence", async (request: Request) => {
@@ -80,12 +87,24 @@ export const POST = route("POST /api/evidence", async (request: Request) => {
   if (samePathError) throw new Error(`evidence read failed: ${samePathError.message}`);
   if (samePath) return json({ evidence: present(samePath) }, 200);
 
-  let slotQuery = supabase.from("evidence_files").select("id").eq("work_id", work.id).eq("kind", evidenceKind);
+  let slotQuery = supabase.from("evidence_files").select("*").eq("work_id", work.id).eq("kind", evidenceKind);
   slotQuery = milestoneIndex === null ? slotQuery : slotQuery.eq("milestone_index", milestoneIndex);
   const { data: slot, error: slotError } = await slotQuery.maybeSingle();
   if (slotError) throw new Error(`evidence read failed: ${slotError.message}`);
   if (slot) {
+    // Registered by a concurrent request between the two reads: same answer as above.
+    if (slot.storage_path === path) return json({ evidence: present(slot) }, 200);
     return reject(path, 409, "already_registered", "A file is already registered for this slot.");
+  }
+
+  // Past the registration window the orphan sweep may delete the object at any
+  // moment, so it is no longer registered. Not deleted here: the sweep does it.
+  if ((await uploadTicketState(path)) !== "open") {
+    throw new ApiError(
+      409,
+      "upload_expired",
+      "This upload is no longer accepted. Ask for a new upload URL and upload the file again.",
+    );
   }
 
   const timeline = await requireChainWork(artist, workSlug);
@@ -139,7 +158,13 @@ export const POST = route("POST /api/evidence", async (request: Request) => {
     .single();
   if (error) {
     if (error.code === "23505") {
-      const { data: raced } = await supabase.from("evidence_files").select("*").eq("storage_path", path).maybeSingle();
+      const { data: raced, error: racedError } = await supabase
+        .from("evidence_files")
+        .select("*")
+        .eq("storage_path", path)
+        .maybeSingle();
+      // Not knowing who won is not a reason to delete: the winner may be this path.
+      if (racedError) throw new Error(`evidence read failed: ${racedError.message}`);
       if (raced) return json({ evidence: present(raced) }, 200);
       return reject(path, 409, "already_registered", "A file is already registered for this slot.");
     }
