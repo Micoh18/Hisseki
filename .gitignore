@@ -7,3 +7,6 @@ dist/
 uploads/
 hisseki-docs/
 .vercel
+
+# Private planning archive
+.private-docs*
