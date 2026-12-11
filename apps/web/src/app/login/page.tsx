@@ -32,7 +32,7 @@ export default function LoginPage() {
           <Seal size={64} />
           <div className="flex flex-col items-center gap-3 text-center">
             <p className="text-overline text-secondary">Artist access</p>
-            <h1 className="text-display-l text-ink">Protect the process of your work.</h1>
+            <h1 className="text-fude-l text-ink">Protect the process of your work.</h1>
             <p className="text-body-m text-secondary">No passwords, nothing to install, nothing to pay.</p>
           </div>
           <Suspense fallback={<div className="h-48 w-full" aria-hidden />}>

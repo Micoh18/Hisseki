@@ -13,7 +13,7 @@ export function Lockup({ tagline = true, size = 32 }: { tagline?: boolean; size?
     <Link href="/" className="flex items-center gap-3" aria-label="Hisseki home">
       <Seal size={size} />
       <span className="flex flex-col">
-        <span className="text-display-s text-ink">Hisseki</span>
+        <span className="text-fude-wordmark text-ink">Hisseki</span>
         {tagline && <span className="text-mono-xs text-muted">Proof of human process</span>}
       </span>
     </Link>

@@ -38,7 +38,7 @@ export function SectionHead({
   return (
     <div className="flex flex-col gap-3.5">
       <Eyebrow>{eyebrow}</Eyebrow>
-      <h2 id={id} className="max-w-[1000px] text-[34px] leading-[38px] tracking-[-0.005em] text-ink font-serif lg:text-display-l">
+      <h2 id={id} className="max-w-[1000px] font-fude text-[34px] leading-[42px] text-ink lg:text-[44px] lg:leading-[52px]">
         {title}
       </h2>
       {lead && <p className="max-w-[640px] text-body-l text-secondary">{lead}</p>}

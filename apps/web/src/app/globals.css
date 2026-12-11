@@ -36,6 +36,8 @@
   --shadow-segment: 0 1px 3px 0 rgb(20 20 18 / 0.08);
 
   --font-serif: var(--font-instrument-serif), Georgia, serif;
+  /* Hisseki Fude, brand face. Characters it lacks fall back to Instrument Serif. */
+  --font-fude: var(--font-hisseki-fude), var(--font-instrument-serif), Georgia, serif;
   --font-sans: var(--font-inter), system-ui, sans-serif;
   --font-mono: var(--font-jetbrains-mono), ui-monospace, monospace;
 }
@@ -50,6 +52,11 @@
     font-family: var(--font-sans);
   }
 
+  /* Hisseki Fude has one Regular face: never fake its italic or bold. */
+  .font-fude {
+    font-synthesis: none;
+  }
+
   ::selection {
     background: var(--color-ink);
     color: var(--color-on-ink);
@@ -57,6 +64,38 @@
 }
 
 /* Type scale from the Design System (size / line height / tracking). */
+
+/* Hisseki Fude headlines: display sizes in the brush face. No tracking (the
+ * glyphs carry their own spacing) and no faux italic or bold. */
+@utility text-fude-xl {
+  font-family: var(--font-fude);
+  font-size: 64px;
+  line-height: 72px;
+  letter-spacing: 0;
+  font-synthesis: none;
+}
+@utility text-fude-l {
+  font-family: var(--font-fude);
+  font-size: 44px;
+  line-height: 52px;
+  letter-spacing: 0;
+  font-synthesis: none;
+}
+@utility text-fude-m {
+  font-family: var(--font-fude);
+  font-size: 32px;
+  line-height: 40px;
+  letter-spacing: 0;
+  font-synthesis: none;
+}
+/* Wordmark only: the brand name is the one use below 32px. */
+@utility text-fude-wordmark {
+  font-family: var(--font-fude);
+  font-size: 24px;
+  line-height: 30px;
+  letter-spacing: 0;
+  font-synthesis: none;
+}
 @utility text-display-xl {
   font-family: var(--font-serif);
   font-size: 64px;

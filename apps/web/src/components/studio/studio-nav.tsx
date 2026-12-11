@@ -32,7 +32,7 @@ export function StudioNav({
       <div className="flex items-center gap-4 px-4 py-3 md:gap-8 md:px-12">
         <Link href="/studio" className={`flex shrink-0 items-center gap-3 ${focusRing}`} aria-label="Hisseki studio">
           <Seal size={32} />
-          <span className="hidden text-display-s text-ink sm:inline">Hisseki</span>
+          <span className="hidden text-fude-wordmark text-ink sm:inline">Hisseki</span>
         </Link>
 
         <nav aria-label="Studio" className="-mx-1 flex min-w-0 flex-1 gap-4 overflow-x-auto px-1 py-1 md:gap-6">

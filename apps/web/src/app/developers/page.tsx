@@ -171,7 +171,7 @@ timeline.explorer.contractUrl`;
           <Container className="flex flex-col gap-7">
             <header className="flex flex-col gap-3">
               <Eyebrow>Open / Builder Tools</Eyebrow>
-              <h1 id="dev-title" className="font-serif text-[40px] leading-[46px] tracking-[-0.01em] text-ink lg:text-display-l">
+              <h1 id="dev-title" className="font-fude text-[40px] leading-[48px] text-ink lg:text-[44px] lg:leading-[52px]">
                 Hisseki Protocol SDK
               </h1>
               <p className="max-w-[860px] text-body-l text-secondary">

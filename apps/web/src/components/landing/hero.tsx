@@ -25,7 +25,7 @@ export function Hero({ demoHref, video }: { demoHref: string | null; video?: Lan
             Proof of human process
           </p>
 
-          <h1 id="hero-title" className="font-serif text-[52px] leading-none tracking-[-0.02em] text-ink sm:text-[72px] lg:text-[96px]">
+          <h1 id="hero-title" className="font-fude text-[52px] leading-[1.1] text-ink sm:text-[72px] lg:text-[96px]">
             The stroke can be imitated.
             <br />
             <em>The trail takes time.</em>

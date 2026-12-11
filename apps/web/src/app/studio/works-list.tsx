@@ -67,7 +67,7 @@ export function WorksList() {
   if (state.kind === "error") {
     return (
       <StudioPage>
-        <h1 className="text-display-l text-ink">My works</h1>
+        <h1 className="text-fude-l text-ink">My works</h1>
         <Notice tone="error" action={<Button kind="outline" onClick={() => void load()}>Try again</Button>}>
           {state.message}
         </Notice>
@@ -89,7 +89,7 @@ export function WorksList() {
     <StudioPage>
       <div className="flex flex-col gap-4 md:flex-row md:items-end md:justify-between">
         <div className="flex flex-col gap-1">
-          <h1 className="text-display-l text-ink">My works</h1>
+          <h1 className="text-fude-l text-ink">My works</h1>
           {!empty && (
             <p className="text-body-m text-secondary">
               {plural(works.length, "work", "works")} · {sealedCount} sealed · {inProcessCount} in process

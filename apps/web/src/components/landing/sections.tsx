@@ -158,7 +158,7 @@ export function ProtocolSection({ network }: { network: string }) {
       <Container className="flex flex-col gap-10 lg:flex-row lg:items-center lg:gap-16">
         <div className="flex flex-col gap-7 lg:w-[520px] lg:shrink-0">
           <Eyebrow tone="on-ink">Open protocol · SDK</Eyebrow>
-          <h2 id="protocol-title" className="font-serif text-[34px] leading-[38px] lg:text-display-l">
+          <h2 id="protocol-title" className="font-fude text-[34px] leading-[42px] lg:text-[44px] lg:leading-[52px]">
             Not just an app.
             <br />
             An open primitive on Stellar.
@@ -269,7 +269,7 @@ export function FinalCta() {
     <section aria-labelledby="final-title" className="pt-16 pb-14 lg:pt-[104px] lg:pb-[88px]">
       <Container className="flex flex-col items-center gap-6 text-center">
         <Seal size={48} />
-        <h2 id="final-title" className="font-serif text-[44px] leading-[50px] tracking-[-0.01em] text-ink lg:text-display-xl">
+        <h2 id="final-title" className="font-fude text-[44px] leading-[52px] text-ink lg:text-[64px] lg:leading-[72px]">
           Protect the trail of your process.
         </h2>
         <p className="max-w-[520px] text-body-l text-secondary">

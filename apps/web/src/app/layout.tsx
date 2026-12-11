@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import { Instrument_Serif, Inter, JetBrains_Mono } from "next/font/google";
+import localFont from "next/font/local";
 import { siteUrl } from "@/lib/env";
 import "./globals.css";
 
@@ -7,6 +8,16 @@ const instrumentSerif = Instrument_Serif({
   variable: "--font-instrument-serif",
   weight: "400",
   subsets: ["latin"],
+});
+
+/* Hisseki Fude: the brush brand face (Figma "Tipografía de marca"). Headlines,
+ * hero and wordmark only, from 32px up; 105 glyphs, Latin + Spanish + 筆跡. */
+const hissekiFude = localFont({
+  src: "./fonts/HissekiFude-Regular.woff2",
+  variable: "--font-hisseki-fude",
+  weight: "400",
+  style: "normal",
+  display: "swap",
 });
 
 const inter = Inter({
@@ -34,7 +45,7 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
   return (
     <html
       lang="en"
-      className={`${instrumentSerif.variable} ${inter.variable} ${jetbrainsMono.variable} h-full antialiased`}
+      className={`${instrumentSerif.variable} ${hissekiFude.variable} ${inter.variable} ${jetbrainsMono.variable} h-full antialiased`}
     >
       <body className="flex min-h-full flex-col">{children}</body>
     </html>
