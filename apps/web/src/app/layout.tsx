@@ -11,7 +11,8 @@ const instrumentSerif = Instrument_Serif({
 });
 
 /* Hisseki Fude: the brush brand face (Figma "Tipografía de marca"). Headlines,
- * hero and wordmark only, from 32px up; 105 glyphs, Latin + Spanish + 筆跡. */
+ * hero and wordmark only, from 32px up; 159 glyphs: the 105 from Figma plus symbols and accents
+ * composed from its own strokes (design/hisseki-fude). */
 const hissekiFude = localFont({
   src: "./fonts/HissekiFude-Regular.woff2",
   variable: "--font-hisseki-fude",
