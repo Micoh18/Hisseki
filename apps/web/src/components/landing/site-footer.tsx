@@ -1,16 +1,19 @@
 import Link from "next/link";
 import { Seal } from "@/components/ui/brand";
+import { COPY, landingPath, type Locale } from "./copy";
 import { siteLinks } from "./site-nav";
 
-export function SiteFooter() {
-  const links = [...siteLinks(), { href: "/#verify", label: "Verify a work" }];
+export function SiteFooter({ locale = "en" }: { locale?: Locale }) {
+  const t = COPY[locale];
+  const verifyHref = locale === "en" ? "/#verify" : `${landingPath(locale)}#verify`;
+  const links = [...siteLinks(locale), { href: verifyHref, label: t.nav.verify }];
   return (
     <footer className="mx-auto w-full max-w-[1248px] px-6 pb-10">
       <div className="flex flex-col gap-6 border-t border-hairline pt-6">
         <div className="flex flex-col gap-5 lg:flex-row lg:items-center lg:justify-between">
           <p className="flex items-center gap-2.5 text-label-m text-ink">
             <Seal size={24} />
-            Hisseki · Proof of Human Process on Stellar
+            {t.footer.tagline}
           </p>
           <nav aria-label="Footer">
             <ul className="flex flex-wrap gap-x-7 gap-y-2">
@@ -25,8 +28,8 @@ export function SiteFooter() {
           </nav>
         </div>
         <div className="flex flex-col gap-3 text-secondary lg:flex-row lg:items-center lg:justify-between">
-          <p className="text-body-s">© 2026 Hisseki · Made in Chile for artists everywhere</p>
-          <p className="text-mono-xs">Build Your Bridge 2026 · Stellar Chile × Stellar Türkiye × Rise In</p>
+          <p className="text-body-s">{t.footer.made}</p>
+          <p className="text-body-s">Build Your Bridge 2026: Stellar Chile, Stellar Türkiye {locale === "es" ? "y" : "and"} Rise In</p>
         </div>
       </div>
     </footer>

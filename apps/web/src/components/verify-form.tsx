@@ -2,7 +2,6 @@
 
 import { useRouter } from "next/navigation";
 import { useState } from "react";
-import { Icon } from "@/components/ui/icon";
 
 /**
  * Accepts a full verification link (…/w/ARTIST/slug) or a canonical work id
@@ -18,7 +17,21 @@ function toPath(input: string): string | null {
   return null;
 }
 
-export function VerifyForm() {
+export interface VerifyFormCopy {
+  label: string;
+  placeholder: string;
+  submit: string;
+  error: string;
+}
+
+const DEFAULT_COPY: VerifyFormCopy = {
+  label: "Verify a work",
+  placeholder: "Paste a Hisseki verification link",
+  submit: "Verify",
+  error: "Paste the verification link from the QR code, or an id like G…/my-work.",
+};
+
+export function VerifyForm({ copy = DEFAULT_COPY }: { copy?: VerifyFormCopy }) {
   const router = useRouter();
   const [value, setValue] = useState("");
   const [error, setError] = useState<string | null>(null);
@@ -30,7 +43,7 @@ export function VerifyForm() {
         event.preventDefault();
         const path = toPath(value);
         if (!path) {
-          setError("Paste the verification link from the QR code, or an id like G…/my-work.");
+          setError(copy.error);
           return;
         }
         setError(null);
@@ -38,14 +51,14 @@ export function VerifyForm() {
       }}
     >
       <label htmlFor="verify-input" className="text-label-m text-ink">
-        Verify a work
+        {copy.label}
       </label>
       <div className="flex flex-col gap-2 sm:flex-row">
         <input
           id="verify-input"
           value={value}
           onChange={(event) => setValue(event.target.value)}
-          placeholder="Paste a Hisseki verification link"
+          placeholder={copy.placeholder}
           className="min-w-0 flex-1 rounded-sm border border-strong bg-canvas px-3 py-2.5 text-body-m text-ink placeholder:text-muted focus:border-ink focus:outline-none"
           aria-invalid={error ? true : undefined}
           aria-describedby={error ? "verify-error" : undefined}
@@ -56,8 +69,7 @@ export function VerifyForm() {
           type="submit"
           className="inline-flex items-center justify-center gap-2 rounded-sm bg-ink px-4 py-2.5 text-label-m text-on-ink hover:bg-ink/90"
         >
-          Verify
-          <Icon name="arrow-right" size={16} />
+          {copy.submit}
         </button>
       </div>
       {error && (

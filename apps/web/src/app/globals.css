@@ -63,6 +63,28 @@
   }
 }
 
+/* Landing hero: the trail draws itself once, left to right. Still for reduced motion. */
+@keyframes trail-draw {
+  from {
+    transform: scaleX(0);
+  }
+}
+@keyframes trail-stop {
+  from {
+    opacity: 0;
+    transform: translateY(6px);
+  }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .hero-trail-line {
+    transform-origin: left center;
+    animation: trail-draw 520ms cubic-bezier(0.6, 0, 0.3, 1) both;
+  }
+  .hero-trail-stop {
+    animation: trail-stop 420ms ease-out both;
+  }
+}
+
 /* Type scale from the Design System (size / line height / tracking). */
 
 /* Hisseki Fude headlines: display sizes in the brush face. No tracking (the

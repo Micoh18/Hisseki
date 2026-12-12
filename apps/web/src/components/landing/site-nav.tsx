@@ -3,6 +3,7 @@ import { Lockup } from "@/components/ui/brand";
 import { ButtonLink } from "@/components/ui/button";
 import { Icon } from "@/components/ui/icon";
 import { demoEnv } from "@/lib/env";
+import { COPY, landingPath, LOCALES, type Locale } from "./copy";
 
 export interface NavLink {
   href: string;
@@ -10,15 +11,38 @@ export interface NavLink {
 }
 
 /** Public site links. "Demo" only appears once a demo work is configured. */
-export function siteLinks(): NavLink[] {
-  const links: NavLink[] = [{ href: "/how-it-works", label: "How it works" }];
-  if (demoEnv().work) links.push({ href: "/compare", label: "Demo" });
-  links.push({ href: "/developers", label: "Protocol / SDK" });
+export function siteLinks(locale: Locale = "en"): NavLink[] {
+  const t = COPY[locale].nav;
+  const links: NavLink[] = [{ href: "/how-it-works", label: t.howItWorks }];
+  if (demoEnv().work) links.push({ href: "/compare", label: t.demo });
+  links.push({ href: "/developers", label: t.protocol });
   return links;
 }
 
-export function SiteNav() {
-  const links = siteLinks();
+/** EN / ES. Only the landing is translated, so the switch only shows there. */
+function LanguageSwitch({ locale }: { locale: Locale }) {
+  return (
+    <nav aria-label={COPY[locale].nav.languageLabel} className="flex items-center rounded-sm border border-hairline p-0.5">
+      {LOCALES.map((l) => (
+        <Link
+          key={l}
+          href={landingPath(l)}
+          hrefLang={l}
+          lang={l}
+          aria-current={l === locale ? "page" : undefined}
+          className={`rounded-xs px-2 py-1 text-mono-s uppercase ${l === locale ? "bg-ink text-on-ink" : "text-secondary hover:text-ink"}`}
+        >
+          {l}
+        </Link>
+      ))}
+    </nav>
+  );
+}
+
+export function SiteNav({ locale = "en", languageSwitch = false }: { locale?: Locale; languageSwitch?: boolean }) {
+  const t = COPY[locale].nav;
+  const links = siteLinks(locale);
+  const verifyHref = locale === "en" ? "/#verify" : `${landingPath(locale)}#verify`;
   return (
     <header className="relative z-20 border-b border-hairline bg-archive">
       <div className="mx-auto flex w-full max-w-[1248px] items-center justify-between gap-6 px-6 py-3 lg:py-[18px]">
@@ -37,20 +61,23 @@ export function SiteNav() {
         </nav>
 
         <div className="flex items-center gap-3">
+          {languageSwitch && <LanguageSwitch locale={locale} />}
           <span className="hidden lg:contents">
-            <ButtonLink href="/#verify" kind="outline" icon="qr-code">
-              Verify a work
+            <ButtonLink href={verifyHref} kind="outline" icon="qr-code">
+              {t.verify}
             </ButtonLink>
           </span>
-          <ButtonLink href="/login" kind="ink" icon="key">
-            Start<span className="sr-only"> with Hisseki</span>
-          </ButtonLink>
+          <span className="hidden sm:contents">
+            <ButtonLink href="/login" kind="ink" icon="key">
+              {t.start}
+            </ButtonLink>
+          </span>
 
           {/* No-JS disclosure menu for small screens. */}
           <details className="group lg:hidden">
             <summary
               className="flex size-10 cursor-pointer list-none items-center justify-center rounded-sm border border-hairline bg-canvas text-ink hover:bg-subtle [&::-webkit-details-marker]:hidden"
-              aria-label="Menu"
+              aria-label={t.menu}
             >
               <Icon name="menu" size={20} />
             </summary>
@@ -67,8 +94,13 @@ export function SiteNav() {
                   </li>
                 ))}
                 <li>
-                  <Link href="/#verify" className="block py-3 text-label-m text-ink">
-                    Verify a work
+                  <Link href={verifyHref} className="block py-3 text-label-m text-ink">
+                    {t.verify}
+                  </Link>
+                </li>
+                <li>
+                  <Link href="/login" className="block py-3 text-label-m text-ink">
+                    {t.start}
                   </Link>
                 </li>
               </ul>

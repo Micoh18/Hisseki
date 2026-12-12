@@ -30,15 +30,15 @@ export function SectionHead({
   lead,
   id,
 }: {
-  eyebrow: string;
+  eyebrow?: string;
   title: ReactNode;
   lead?: ReactNode;
   id?: string;
 }) {
   return (
     <div className="flex flex-col gap-3.5">
-      <Eyebrow>{eyebrow}</Eyebrow>
-      <h2 id={id} className="max-w-[1000px] font-fude text-[34px] leading-[42px] text-ink lg:text-[44px] lg:leading-[52px]">
+      {eyebrow && <Eyebrow>{eyebrow}</Eyebrow>}
+      <h2 id={id} className="max-w-[1000px] text-balance font-fude text-[36px] leading-[44px] text-ink lg:text-[52px] lg:leading-[60px]">
         {title}
       </h2>
       {lead && <p className="max-w-[640px] text-body-l text-secondary">{lead}</p>}
@@ -104,13 +104,19 @@ export function spanLabel(seconds: number): { value: string; unit: string } {
 }
 
 /** Caption under an artwork: the stamp is drawn by Hisseki from the chain, not part of the image. */
-export function StampCaption({ code, ledger }: { code: string; ledger: number }) {
+export function StampCaption({
+  code,
+  ledger,
+  note = "Last challenge on Stellar. Shown by Hisseki from the chain record, not part of the image above.",
+}: {
+  code: string;
+  ledger: number;
+  note?: string;
+}) {
   return (
     <div className="flex flex-wrap items-center gap-2.5">
       <ChallengeStamp size="compact" code={code} ledger={ledger} />
-      <p className="min-w-0 flex-1 text-body-s text-secondary">
-        Last challenge on Stellar. Shown by Hisseki from the chain record, not part of the image above.
-      </p>
+      <p className="min-w-0 flex-1 text-body-s text-secondary">{note}</p>
     </div>
   );
 }

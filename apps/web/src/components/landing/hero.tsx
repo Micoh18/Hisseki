@@ -1,63 +1,75 @@
+import { Seal } from "@/components/ui/brand";
 import { ButtonLink } from "@/components/ui/button";
 import { Icon } from "@/components/ui/icon";
+import type { LandingCopy } from "./copy";
 import { LoopVideo, VideoBadge, type LandingVideo } from "./media";
 
-const TRUST = ["Face ID or fingerprint", "No fees for artists", "Checkable with a QR"];
+/** The example trail drawn in the hero. Times are illustrative; the live record is further down. */
+const TRAIL = [
+  { code: "HK-7F2A", time: "09:14" },
+  { gap: "+26 h" },
+  { code: "HK-19C4", time: "13:42" },
+  { gap: { en: "+3 days", es: "+3 días" } },
+  { seal: true, time: "17:58" },
+] as const;
 
 /**
- * Above the fold: the thesis in one screen, one primary action. Plain words
- * only; the chain shows up further down the page.
+ * Above the fold: the thesis in the brand face, then the thing itself, a
+ * trail of ledger codes hours and days apart. The trail draws itself once
+ * (the page's only unprompted motion) and holds still for reduced motion.
  */
-export function Hero({ demoHref, video }: { demoHref: string | null; video?: LandingVideo }) {
+export function Hero({
+  copy,
+  locale,
+  demoHref,
+  video,
+}: {
+  copy: LandingCopy;
+  locale: "en" | "es";
+  demoHref: string | null;
+  video?: LandingVideo;
+}) {
+  const t = copy.hero;
   return (
     <section aria-labelledby="hero-title" className="relative isolate overflow-hidden">
       {video && (
         <div className="absolute inset-0 -z-10" aria-hidden>
-          <LoopVideo video={video} className="size-full object-cover motion-reduce:hidden" />
+          <LoopVideo video={video} className="size-full object-cover opacity-60 motion-reduce:hidden" />
           <div className="absolute inset-x-0 bottom-0 h-[220px] bg-gradient-to-b from-archive/0 to-archive" />
         </div>
       )}
 
-      <div className="mx-auto flex min-h-[560px] w-full max-w-[1248px] flex-col items-center justify-center px-6 py-24 lg:min-h-[760px] lg:py-[163px]">
-        <div className="flex flex-col items-center gap-6 text-center">
-          <p className="inline-flex items-center gap-2.5 rounded-full border border-hairline bg-canvas py-[7px] pr-4 pl-3.5 text-mono-xs text-secondary">
-            <span className="size-2 rounded-full bg-verified" aria-hidden />
-            Proof of human process
-          </p>
+      <div className="mx-auto flex w-full max-w-[1248px] flex-col gap-12 px-6 pt-14 pb-16 lg:gap-16 lg:pt-20 lg:pb-24">
+        <h1 id="hero-title" className="font-fude text-[50px] leading-[1.04] text-balance text-ink sm:text-[76px] lg:text-[100px]">
+          <span className="block">{t.line1}</span>
+          <span className="block lg:pl-[1.4em]">{t.line2}</span>
+        </h1>
 
-          <h1 id="hero-title" className="font-fude text-[52px] leading-[1.1] text-ink sm:text-[72px] lg:text-[96px]">
-            The stroke can be imitated.
-            <br />
-            <em>The trail takes time.</em>
-          </h1>
-
-          <p className="max-w-[620px] text-body-l text-secondary">
-            Hisseki records your process as it happens: codes drawn from Stellar ledgers, written on your canvas and
-            anchored in order, hours or days apart. A fake would have to be staged over that same time. No fees,
-            nothing to install, and anyone can check it with a QR code.
-          </p>
-
-          <div className="flex w-full flex-col items-stretch gap-3 sm:w-auto sm:flex-row sm:items-center">
-            <ButtonLink href="/login" kind="ink" size="l">
-              Start<span className="sr-only"> with Hisseki</span>
-            </ButtonLink>
-            {demoHref && (
-              <ButtonLink href={demoHref} kind="outline" size="l">
-                See a real record
-                <Icon name="arrow-right" size={18} />
+        <div className="grid gap-8 lg:grid-cols-[minmax(0,560px)_1fr] lg:items-end lg:gap-16">
+          <p className="text-[19px] leading-[29px] text-secondary">{t.lead}</p>
+          <div className="flex flex-col gap-4 lg:items-end">
+            <div className="flex flex-col items-stretch gap-3 sm:flex-row sm:items-center">
+              <ButtonLink href="/login" kind="ink" size="l" icon="key">
+                {t.primary}
               </ButtonLink>
-            )}
+              {demoHref && (
+                <ButtonLink href={demoHref} kind="outline" size="l">
+                  {t.secondary}
+                </ButtonLink>
+              )}
+            </div>
+            <ul className="flex flex-wrap gap-x-5 gap-y-1.5" aria-label={t.trailLabel}>
+              {t.trust.map((item) => (
+                <li key={item} className="flex items-center gap-1.5 text-label-s text-secondary">
+                  <Icon name="check" size={14} className="text-verified" />
+                  {item}
+                </li>
+              ))}
+            </ul>
           </div>
-
-          <ul className="flex flex-wrap justify-center gap-x-6 gap-y-2" aria-label="What you get">
-            {TRUST.map((item) => (
-              <li key={item} className="flex items-center gap-1.5 text-label-s text-secondary">
-                <Icon name="check" size={14} className="text-verified" />
-                {item}
-              </li>
-            ))}
-          </ul>
         </div>
+
+        <HeroTrail copy={copy} locale={locale} />
       </div>
 
       {video?.badge && (
@@ -66,5 +78,48 @@ export function Hero({ demoHref, video }: { demoHref: string | null; video?: Lan
         </span>
       )}
     </section>
+  );
+}
+
+function HeroTrail({ copy, locale }: { copy: LandingCopy; locale: "en" | "es" }) {
+  const t = copy.hero;
+  let step = 0;
+  return (
+    <figure className="flex flex-col gap-4 border-t border-ink pt-5">
+      <figcaption className="text-label-s text-secondary">{t.trailLabel}</figcaption>
+      <ol className="hero-trail relative grid grid-cols-1 gap-5 sm:grid-cols-[auto_1fr_auto_1fr_auto] sm:items-center sm:gap-0">
+        {TRAIL.map((item, i) => {
+          if ("gap" in item) {
+            const gap = typeof item.gap === "string" ? item.gap : item.gap[locale];
+            return (
+              <li key={i} className="ml-[42px] flex items-center gap-3 border-l-[3px] border-ink py-1.5 pl-4 sm:ml-0 sm:border-l-0 sm:px-4 sm:py-0" aria-label={gap}>
+                <span className="hero-trail-line h-[3px] flex-1 rounded-full bg-ink max-sm:hidden" style={{ animationDelay: `${i * 220}ms` }} aria-hidden />
+                <span className="text-mono-m whitespace-nowrap text-secondary">{gap}</span>
+                <span className="hero-trail-line h-[3px] flex-1 rounded-full bg-ink max-sm:hidden" style={{ animationDelay: `${i * 220 + 110}ms` }} aria-hidden />
+              </li>
+            );
+          }
+          const label = t.trailSteps[step++]!;
+          return (
+            <li key={i} className="hero-trail-stop flex items-center gap-3" style={{ animationDelay: `${i * 220}ms` }}>
+              {"seal" in item ? (
+                <span className="flex items-center gap-2.5 rounded-md border border-strong bg-canvas py-2 pr-3.5 pl-2">
+                  <Seal size={30} />
+                  <span className="text-mono-m font-bold text-vermilion">{t.sealed}</span>
+                </span>
+              ) : (
+                <span className="rounded-md border border-strong bg-canvas px-3 py-2 text-mono-m font-bold tracking-[0.02em] text-ink">
+                  {item.code}
+                </span>
+              )}
+              <span className="flex flex-col">
+                <span className="text-label-m text-ink">{label}</span>
+                <span className="text-mono-s text-secondary">{item.time}</span>
+              </span>
+            </li>
+          );
+        })}
+      </ol>
+    </figure>
   );
 }

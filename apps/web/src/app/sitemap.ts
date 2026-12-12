@@ -6,7 +6,8 @@ import { demoEnv, siteUrl } from "@/lib/env";
 export default function sitemap(): MetadataRoute.Sitemap {
   const base = siteUrl();
   const entries: MetadataRoute.Sitemap = [
-    { url: `${base}/`, changeFrequency: "weekly", priority: 1 },
+    { url: `${base}/`, changeFrequency: "weekly", priority: 1, alternates: { languages: { es: `${base}/es` } } },
+    { url: `${base}/es`, changeFrequency: "weekly", priority: 0.9, alternates: { languages: { en: `${base}/` } } },
     { url: `${base}/how-it-works`, changeFrequency: "monthly", priority: 0.8 },
   ];
   if (demoEnv().work) {
