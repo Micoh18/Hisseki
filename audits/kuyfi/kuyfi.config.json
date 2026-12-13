@@ -1,0 +1,7 @@
+{
+  "version": 1,
+  "target": "CDRTWLTRSNLIOWHD6CG4HMTFS2JXJ7GW4BZETJ6TLFDNYGC4API5PUHA",
+  "limits": { "mode": "simulate-only" },
+  "seed": 2026,
+  "timeout": 1200
+}

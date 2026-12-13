@@ -13,6 +13,7 @@
 ![Passkeys](https://img.shields.io/badge/wallet-passkeys-1f6e58?style=flat-square)
 ![Next.js 16](https://img.shields.io/badge/Next.js-16-141413?style=flat-square&logo=nextdotjs&logoColor=white)
 ![SDK](https://img.shields.io/badge/@hisseki%2Fsdk-Apache--2.0-5e5d58?style=flat-square)
+[![Kuyfi: 0 findings](https://img.shields.io/badge/Kuyfi-0%20findings-1f6e58?style=flat-square)](audits/kuyfi)
 
 </div>
 
@@ -121,6 +122,25 @@ flowchart LR
 | Challenge TTL | 1800 s |
 
 </details>
+
+## Security: scanned with Kuyfi
+
+```text
+      /\_/\               __ __  __  __  __  __  ____  ____               /\_/\
+     ( o.o )             / // / / / / /  \ \/ / / __/ /  _/              ( o.o )
+      > ^ <             / ,<   / /_/ /    \  / / _/  _/ /                 > ^ <
+     /     \           /_/|_|  \____/     /_/ /_/   /___/                /     \
+    (|     |)                                                           (|     |)
+     \_____/                  [ CORE SECURITY MODULE ]                   \_____/
+```
+
+The deployed testnet contract was audited with [**Kuyfi**](https://github.com/alex0tico/kuyfi), a black-box security terminal for Soroban. Kuyfi reads the contract's WASM from the chain, rebuilds its attack surface and fuzzes every function with type-aware vectors, without seeing the source.
+
+| Functions | Vectors | Findings | Mode |
+| :-: | :-: | :-: | :-: |
+| 10 | 51 | **0** (critical 0 · high 0 · medium 0 · low 0) | simulate-only, seed `2026` |
+
+The full report (PDF and JSON), the configuration and the coverage notes are in [`audits/kuyfi`](audits/kuyfi). In Kuyfi's own words, it is automated black-box testing, not a formal audit or a certification: zero findings does not prove the absence of vulnerabilities.
 
 ## Run it
 

@@ -1,0 +1,2154 @@
+{
+  "schemaVersion": "1.0.0",
+  "reportId": "kyf-20261213T162004Z-1755c656",
+  "seed": {
+    "value": 2026,
+    "generated": false
+  },
+  "generatedAt": "2026-12-13T16:20:04.871Z",
+  "tool": {
+    "name": "kuyfi",
+    "version": "0.2.0"
+  },
+  "target": {
+    "contractId": "CDRTWLTRSNLIOWHD6CG4HMTFS2JXJ7GW4BZETJ6TLFDNYGC4API5PUHA",
+    "network": "testnet",
+    "rpcUrl": "https://soroban-testnet.stellar.org",
+    "bytecodeSize": 21288
+  },
+  "scan": {
+    "totalFunctions": 10,
+    "functions": [
+      {
+        "name": "verify",
+        "parameters": [
+          {
+            "name": "work_id",
+            "type": "String"
+          }
+        ],
+        "hasReturn": true
+      },
+      {
+        "name": "open_work",
+        "parameters": [
+          {
+            "name": "artist",
+            "type": "Address"
+          },
+          {
+            "name": "work_id",
+            "type": "String"
+          },
+          {
+            "name": "medium",
+            "type": "Symbol"
+          }
+        ],
+        "hasReturn": true
+      },
+      {
+        "name": "seal_work",
+        "parameters": [
+          {
+            "name": "work_id",
+            "type": "String"
+          },
+          {
+            "name": "challenge_id",
+            "type": "U64"
+          },
+          {
+            "name": "final_export_hash",
+            "type": "BytesN<32>"
+          },
+          {
+            "name": "timelapse_hash",
+            "type": "Option<BytesN<32>>"
+          }
+        ],
+        "hasReturn": true
+      },
+      {
+        "name": "get_config",
+        "parameters": [],
+        "hasReturn": true
+      },
+      {
+        "name": "__constructor",
+        "parameters": [
+          {
+            "name": "admin",
+            "type": "Address"
+          },
+          {
+            "name": "challenge_ttl_secs",
+            "type": "U64"
+          },
+          {
+            "name": "min_milestone_interval_secs",
+            "type": "U64"
+          }
+        ],
+        "hasReturn": false
+      },
+      {
+        "name": "extend_work_ttl",
+        "parameters": [
+          {
+            "name": "work_id",
+            "type": "String"
+          }
+        ],
+        "hasReturn": true
+      },
+      {
+        "name": "issue_challenge",
+        "parameters": [
+          {
+            "name": "work_id",
+            "type": "String"
+          },
+          {
+            "name": "caller",
+            "type": "Address"
+          }
+        ],
+        "hasReturn": true
+      },
+      {
+        "name": "record_milestone",
+        "parameters": [
+          {
+            "name": "work_id",
+            "type": "String"
+          },
+          {
+            "name": "challenge_id",
+            "type": "U64"
+          },
+          {
+            "name": "evidence_hashes",
+            "type": "Vec<BytesN<32>>"
+          },
+          {
+            "name": "label",
+            "type": "String"
+          }
+        ],
+        "hasReturn": true
+      },
+      {
+        "name": "set_challenge_ttl",
+        "parameters": [
+          {
+            "name": "new_ttl_secs",
+            "type": "U64"
+          }
+        ],
+        "hasReturn": true
+      },
+      {
+        "name": "set_min_milestone_interval",
+        "parameters": [
+          {
+            "name": "new_interval_secs",
+            "type": "U64"
+          }
+        ],
+        "hasReturn": true
+      }
+    ],
+    "udts": [
+      {
+        "kind": "struct",
+        "name": "Work",
+        "fields": [
+          {
+            "name": "active_challenge_id",
+            "type": "Option<U64>"
+          },
+          {
+            "name": "artist",
+            "type": "Address"
+          },
+          {
+            "name": "final_export_hash",
+            "type": "Option<BytesN<32>>"
+          },
+          {
+            "name": "medium",
+            "type": "Symbol"
+          },
+          {
+            "name": "milestone_count",
+            "type": "U32"
+          },
+          {
+            "name": "opened_at",
+            "type": "U64"
+          },
+          {
+            "name": "opened_ledger",
+            "type": "U32"
+          },
+          {
+            "name": "seal_challenge_code",
+            "type": "Option<String>"
+          },
+          {
+            "name": "seal_challenge_id",
+            "type": "Option<U64>"
+          },
+          {
+            "name": "seal_challenge_issued_at",
+            "type": "Option<U64>"
+          },
+          {
+            "name": "seal_challenge_issued_ledger",
+            "type": "Option<U32>"
+          },
+          {
+            "name": "seal_challenge_salt",
+            "type": "Option<BytesN<16>>"
+          },
+          {
+            "name": "sealed_at",
+            "type": "Option<U64>"
+          },
+          {
+            "name": "sealed_ledger",
+            "type": "Option<U32>"
+          },
+          {
+            "name": "span_seconds",
+            "type": "Option<U64>"
+          },
+          {
+            "name": "status",
+            "type": "WorkStatus"
+          },
+          {
+            "name": "timelapse_hash",
+            "type": "Option<BytesN<32>>"
+          },
+          {
+            "name": "work_id",
+            "type": "String"
+          }
+        ]
+      },
+      {
+        "kind": "struct",
+        "name": "Config",
+        "fields": [
+          {
+            "name": "admin",
+            "type": "Address"
+          },
+          {
+            "name": "challenge_ttl_secs",
+            "type": "U64"
+          },
+          {
+            "name": "min_milestone_interval_secs",
+            "type": "U64"
+          }
+        ]
+      },
+      {
+        "kind": "struct",
+        "name": "Challenge",
+        "fields": [
+          {
+            "name": "challenge_id",
+            "type": "U64"
+          },
+          {
+            "name": "code",
+            "type": "String"
+          },
+          {
+            "name": "expires_at",
+            "type": "U64"
+          },
+          {
+            "name": "issued_at",
+            "type": "U64"
+          },
+          {
+            "name": "issued_ledger",
+            "type": "U32"
+          },
+          {
+            "name": "salt",
+            "type": "BytesN<16>"
+          },
+          {
+            "name": "work_id",
+            "type": "String"
+          }
+        ]
+      },
+      {
+        "kind": "struct",
+        "name": "Milestone",
+        "fields": [
+          {
+            "name": "challenge_code",
+            "type": "String"
+          },
+          {
+            "name": "challenge_id",
+            "type": "U64"
+          },
+          {
+            "name": "challenge_issued_at",
+            "type": "U64"
+          },
+          {
+            "name": "challenge_issued_ledger",
+            "type": "U32"
+          },
+          {
+            "name": "evidence_hashes",
+            "type": "Vec<BytesN<32>>"
+          },
+          {
+            "name": "index",
+            "type": "U32"
+          },
+          {
+            "name": "label",
+            "type": "String"
+          },
+          {
+            "name": "ledger",
+            "type": "U32"
+          },
+          {
+            "name": "salt",
+            "type": "BytesN<16>"
+          },
+          {
+            "name": "timestamp",
+            "type": "U64"
+          },
+          {
+            "name": "work_id",
+            "type": "String"
+          }
+        ]
+      },
+      {
+        "kind": "union",
+        "name": "SealState",
+        "cases": [
+          {
+            "name": "Unsealed",
+            "valueTypes": []
+          },
+          {
+            "name": "Sealed",
+            "valueTypes": [
+              "SealRecord"
+            ]
+          }
+        ]
+      },
+      {
+        "kind": "struct",
+        "name": "SealRecord",
+        "fields": [
+          {
+            "name": "challenge_code",
+            "type": "String"
+          },
+          {
+            "name": "challenge_id",
+            "type": "U64"
+          },
+          {
+            "name": "challenge_issued_at",
+            "type": "U64"
+          },
+          {
+            "name": "challenge_issued_ledger",
+            "type": "U32"
+          },
+          {
+            "name": "challenge_salt",
+            "type": "BytesN<16>"
+          },
+          {
+            "name": "final_export_hash",
+            "type": "BytesN<32>"
+          },
+          {
+            "name": "milestone_count",
+            "type": "U32"
+          },
+          {
+            "name": "sealed_at",
+            "type": "U64"
+          },
+          {
+            "name": "sealed_ledger",
+            "type": "U32"
+          },
+          {
+            "name": "span_seconds",
+            "type": "U64"
+          },
+          {
+            "name": "timelapse_hash",
+            "type": "Option<BytesN<32>>"
+          },
+          {
+            "name": "work_id",
+            "type": "String"
+          }
+        ]
+      },
+      {
+        "kind": "union",
+        "name": "WorkStatus",
+        "cases": [
+          {
+            "name": "InProcess",
+            "valueTypes": []
+          },
+          {
+            "name": "Sealed",
+            "valueTypes": []
+          }
+        ]
+      },
+      {
+        "kind": "struct",
+        "name": "VerificationBundle",
+        "fields": [
+          {
+            "name": "milestone_count",
+            "type": "U32"
+          },
+          {
+            "name": "milestones",
+            "type": "Vec<Milestone>"
+          },
+          {
+            "name": "seal",
+            "type": "SealState"
+          },
+          {
+            "name": "span_seconds",
+            "type": "U64"
+          },
+          {
+            "name": "work",
+            "type": "Work"
+          }
+        ]
+      }
+    ]
+  },
+  "execution": {
+    "vectorsExecuted": 51,
+    "broadcastTransactions": 0,
+    "transactionsWithHash": 0,
+    "verificationTransactions": []
+  },
+  "summary": {
+    "totalFindings": 0,
+    "bySeverity": {
+      "critical": 0,
+      "high": 0,
+      "medium": 0,
+      "low": 0,
+      "info": 0,
+      "preconditionFail": 0
+    },
+    "findingsBySignal": {},
+    "byStatus": {
+      "supported": 0,
+      "hypothesis": 0,
+      "inconclusive": 0
+    }
+  },
+  "findings": [],
+  "provenance": {
+    "audit": {
+      "definition": "population = every vector whose inputs were generated: executed ones (broadcast or simulated, including those that ended in an operational error) plus those refused by the campaign vector budget; NOT in the population: functions excluded by campaign limits and functions with no resolvable parameter types (no inputs are generated for them; see coverage). A vector passes when it has exactly one valid provenance entry per function parameter, in parameter order, each with param, rule, source, seeded, configKey iff source is configured_context, and nested (leaf sources) for composite parameters. A composite parameter (struct, vec, map, option, tuple, result) is one entry; its source is test_data if any leaf is generated test data. Baseline values reused across the vectors of a function are recorded once per vector that uses them. Context values replace scalar parameters only; nested fields are never replaced by context.",
+      "vectorsGenerated": 51,
+      "vectorsExecuted": 51,
+      "vectorsRefusedByBudget": 0,
+      "executedWithOperationalFailure": 1,
+      "invocations": 51,
+      "invocationsWithProvenance": 51,
+      "percent": 100,
+      "missing": []
+    },
+    "invocations": [
+      {
+        "functionName": "verify",
+        "vectorName": "work_id::EMPTY_STR",
+        "mode": "simulation",
+        "signal": "SECURE",
+        "outcome": {
+          "result": "rejected",
+          "blockedBy": "CONTRACT",
+          "code": "Contract#7"
+        },
+        "inputs": [
+          {
+            "param": "work_id",
+            "rule": "attack:EMPTY_STR",
+            "source": "type_boundary",
+            "seeded": true
+          }
+        ]
+      },
+      {
+        "functionName": "verify",
+        "vectorName": "work_id::LONG_STR",
+        "mode": "simulation",
+        "signal": "SECURE",
+        "outcome": {
+          "result": "rejected",
+          "blockedBy": "CONTRACT",
+          "code": "Contract#7"
+        },
+        "inputs": [
+          {
+            "param": "work_id",
+            "rule": "attack:LONG_STR",
+            "source": "type_boundary",
+            "seeded": true
+          }
+        ]
+      },
+      {
+        "functionName": "open_work",
+        "vectorName": "artist::RANDOM_ADDR_A",
+        "mode": "simulation",
+        "signal": "SECURE",
+        "outcome": {
+          "result": "rejected",
+          "blockedBy": "CONTRACT",
+          "code": "Contract#7"
+        },
+        "inputs": [
+          {
+            "param": "artist",
+            "rule": "attack:RANDOM_ADDR_A",
+            "source": "test_data",
+            "seeded": true
+          },
+          {
+            "param": "work_id",
+            "rule": "baseline",
+            "source": "spec",
+            "seeded": true
+          },
+          {
+            "param": "medium",
+            "rule": "baseline",
+            "source": "spec",
+            "seeded": true
+          }
+        ]
+      },
+      {
+        "functionName": "open_work",
+        "vectorName": "artist::RANDOM_ADDR_B",
+        "mode": "simulation",
+        "signal": "SECURE",
+        "outcome": {
+          "result": "rejected",
+          "blockedBy": "CONTRACT",
+          "code": "Contract#7"
+        },
+        "inputs": [
+          {
+            "param": "artist",
+            "rule": "attack:RANDOM_ADDR_B",
+            "source": "test_data",
+            "seeded": true
+          },
+          {
+            "param": "work_id",
+            "rule": "baseline",
+            "source": "spec",
+            "seeded": true
+          },
+          {
+            "param": "medium",
+            "rule": "baseline",
+            "source": "spec",
+            "seeded": true
+          }
+        ]
+      },
+      {
+        "functionName": "open_work",
+        "vectorName": "work_id::EMPTY_STR",
+        "mode": "simulation",
+        "signal": "SECURE",
+        "outcome": {
+          "result": "rejected",
+          "blockedBy": "CONTRACT",
+          "code": "Contract#7"
+        },
+        "inputs": [
+          {
+            "param": "artist",
+            "rule": "baseline",
+            "source": "test_data",
+            "seeded": true
+          },
+          {
+            "param": "work_id",
+            "rule": "attack:EMPTY_STR",
+            "source": "type_boundary",
+            "seeded": true
+          },
+          {
+            "param": "medium",
+            "rule": "baseline",
+            "source": "spec",
+            "seeded": true
+          }
+        ]
+      },
+      {
+        "functionName": "open_work",
+        "vectorName": "work_id::LONG_STR",
+        "mode": "simulation",
+        "signal": "SECURE",
+        "outcome": {
+          "result": "rejected",
+          "blockedBy": "CONTRACT",
+          "code": "Contract#7"
+        },
+        "inputs": [
+          {
+            "param": "artist",
+            "rule": "baseline",
+            "source": "test_data",
+            "seeded": true
+          },
+          {
+            "param": "work_id",
+            "rule": "attack:LONG_STR",
+            "source": "type_boundary",
+            "seeded": true
+          },
+          {
+            "param": "medium",
+            "rule": "baseline",
+            "source": "spec",
+            "seeded": true
+          }
+        ]
+      },
+      {
+        "functionName": "open_work",
+        "vectorName": "medium::EMPTY_SYMBOL",
+        "mode": "simulation",
+        "signal": "SECURE",
+        "outcome": {
+          "result": "rejected",
+          "blockedBy": "CONTRACT",
+          "code": "Contract#7"
+        },
+        "inputs": [
+          {
+            "param": "artist",
+            "rule": "baseline",
+            "source": "test_data",
+            "seeded": true
+          },
+          {
+            "param": "work_id",
+            "rule": "baseline",
+            "source": "spec",
+            "seeded": true
+          },
+          {
+            "param": "medium",
+            "rule": "attack:EMPTY_SYMBOL",
+            "source": "type_boundary",
+            "seeded": true
+          }
+        ]
+      },
+      {
+        "functionName": "open_work",
+        "vectorName": "medium::LONG_SYMBOL",
+        "mode": "simulation",
+        "signal": "SECURE",
+        "outcome": {
+          "result": "rejected",
+          "blockedBy": "CONTRACT",
+          "code": "Contract#7"
+        },
+        "inputs": [
+          {
+            "param": "artist",
+            "rule": "baseline",
+            "source": "test_data",
+            "seeded": true
+          },
+          {
+            "param": "work_id",
+            "rule": "baseline",
+            "source": "spec",
+            "seeded": true
+          },
+          {
+            "param": "medium",
+            "rule": "attack:LONG_SYMBOL",
+            "source": "type_boundary",
+            "seeded": true
+          }
+        ]
+      },
+      {
+        "functionName": "open_work",
+        "vectorName": "medium::OVERSIZE_SYMBOL",
+        "mode": "broadcast",
+        "signal": "OPERATIONAL_ERROR",
+        "outcome": {
+          "result": "not_run"
+        },
+        "inputs": [
+          {
+            "param": "artist",
+            "rule": "baseline",
+            "source": "test_data",
+            "seeded": true
+          },
+          {
+            "param": "work_id",
+            "rule": "baseline",
+            "source": "spec",
+            "seeded": true
+          },
+          {
+            "param": "medium",
+            "rule": "attack:OVERSIZE_SYMBOL",
+            "source": "type_boundary",
+            "seeded": true
+          }
+        ]
+      },
+      {
+        "functionName": "open_work",
+        "vectorName": "UNAUTHORIZED_ADDR_CALL",
+        "mode": "simulation",
+        "signal": "SECURE",
+        "outcome": {
+          "result": "rejected",
+          "blockedBy": "CONTRACT",
+          "code": "Contract#7"
+        },
+        "inputs": [
+          {
+            "param": "artist",
+            "rule": "baseline",
+            "source": "test_data",
+            "seeded": true
+          },
+          {
+            "param": "work_id",
+            "rule": "baseline",
+            "source": "spec",
+            "seeded": true
+          },
+          {
+            "param": "medium",
+            "rule": "baseline",
+            "source": "spec",
+            "seeded": true
+          }
+        ]
+      },
+      {
+        "functionName": "seal_work",
+        "vectorName": "work_id::EMPTY_STR",
+        "mode": "simulation",
+        "signal": "SECURE",
+        "outcome": {
+          "result": "rejected",
+          "blockedBy": "CONTRACT",
+          "code": "Contract#7"
+        },
+        "inputs": [
+          {
+            "param": "work_id",
+            "rule": "attack:EMPTY_STR",
+            "source": "type_boundary",
+            "seeded": true
+          },
+          {
+            "param": "challenge_id",
+            "rule": "baseline",
+            "source": "spec",
+            "seeded": true
+          },
+          {
+            "param": "final_export_hash",
+            "rule": "baseline",
+            "source": "spec",
+            "seeded": true
+          },
+          {
+            "param": "timelapse_hash",
+            "rule": "baseline",
+            "source": "spec",
+            "nested": [
+              "spec"
+            ],
+            "seeded": true
+          }
+        ]
+      },
+      {
+        "functionName": "seal_work",
+        "vectorName": "work_id::LONG_STR",
+        "mode": "simulation",
+        "signal": "SECURE",
+        "outcome": {
+          "result": "rejected",
+          "blockedBy": "CONTRACT",
+          "code": "Contract#7"
+        },
+        "inputs": [
+          {
+            "param": "work_id",
+            "rule": "attack:LONG_STR",
+            "source": "type_boundary",
+            "seeded": true
+          },
+          {
+            "param": "challenge_id",
+            "rule": "baseline",
+            "source": "spec",
+            "seeded": true
+          },
+          {
+            "param": "final_export_hash",
+            "rule": "baseline",
+            "source": "spec",
+            "seeded": true
+          },
+          {
+            "param": "timelapse_hash",
+            "rule": "baseline",
+            "source": "spec",
+            "nested": [
+              "spec"
+            ],
+            "seeded": true
+          }
+        ]
+      },
+      {
+        "functionName": "seal_work",
+        "vectorName": "challenge_id::ZERO",
+        "mode": "simulation",
+        "signal": "SECURE",
+        "outcome": {
+          "result": "rejected",
+          "blockedBy": "CONTRACT",
+          "code": "Contract#7"
+        },
+        "inputs": [
+          {
+            "param": "work_id",
+            "rule": "baseline",
+            "source": "spec",
+            "seeded": true
+          },
+          {
+            "param": "challenge_id",
+            "rule": "attack:ZERO",
+            "source": "type_boundary",
+            "seeded": true
+          },
+          {
+            "param": "final_export_hash",
+            "rule": "baseline",
+            "source": "spec",
+            "seeded": true
+          },
+          {
+            "param": "timelapse_hash",
+            "rule": "baseline",
+            "source": "spec",
+            "nested": [
+              "spec"
+            ],
+            "seeded": true
+          }
+        ]
+      },
+      {
+        "functionName": "seal_work",
+        "vectorName": "challenge_id::ONE",
+        "mode": "simulation",
+        "signal": "SECURE",
+        "outcome": {
+          "result": "rejected",
+          "blockedBy": "CONTRACT",
+          "code": "Contract#7"
+        },
+        "inputs": [
+          {
+            "param": "work_id",
+            "rule": "baseline",
+            "source": "spec",
+            "seeded": true
+          },
+          {
+            "param": "challenge_id",
+            "rule": "attack:ONE",
+            "source": "type_boundary",
+            "seeded": true
+          },
+          {
+            "param": "final_export_hash",
+            "rule": "baseline",
+            "source": "spec",
+            "seeded": true
+          },
+          {
+            "param": "timelapse_hash",
+            "rule": "baseline",
+            "source": "spec",
+            "nested": [
+              "spec"
+            ],
+            "seeded": true
+          }
+        ]
+      },
+      {
+        "functionName": "seal_work",
+        "vectorName": "challenge_id::MAX_U64",
+        "mode": "simulation",
+        "signal": "SECURE",
+        "outcome": {
+          "result": "rejected",
+          "blockedBy": "CONTRACT",
+          "code": "Contract#7"
+        },
+        "inputs": [
+          {
+            "param": "work_id",
+            "rule": "baseline",
+            "source": "spec",
+            "seeded": true
+          },
+          {
+            "param": "challenge_id",
+            "rule": "attack:MAX_U64",
+            "source": "type_boundary",
+            "seeded": true
+          },
+          {
+            "param": "final_export_hash",
+            "rule": "baseline",
+            "source": "spec",
+            "seeded": true
+          },
+          {
+            "param": "timelapse_hash",
+            "rule": "baseline",
+            "source": "spec",
+            "nested": [
+              "spec"
+            ],
+            "seeded": true
+          }
+        ]
+      },
+      {
+        "functionName": "seal_work",
+        "vectorName": "final_export_hash::ZERO_BYTES_N",
+        "mode": "simulation",
+        "signal": "SECURE",
+        "outcome": {
+          "result": "rejected",
+          "blockedBy": "CONTRACT",
+          "code": "Contract#7"
+        },
+        "inputs": [
+          {
+            "param": "work_id",
+            "rule": "baseline",
+            "source": "spec",
+            "seeded": true
+          },
+          {
+            "param": "challenge_id",
+            "rule": "baseline",
+            "source": "spec",
+            "seeded": true
+          },
+          {
+            "param": "final_export_hash",
+            "rule": "attack:ZERO_BYTES_N",
+            "source": "type_boundary",
+            "seeded": true
+          },
+          {
+            "param": "timelapse_hash",
+            "rule": "baseline",
+            "source": "spec",
+            "nested": [
+              "spec"
+            ],
+            "seeded": true
+          }
+        ]
+      },
+      {
+        "functionName": "seal_work",
+        "vectorName": "final_export_hash::FF_BYTES_N",
+        "mode": "simulation",
+        "signal": "SECURE",
+        "outcome": {
+          "result": "rejected",
+          "blockedBy": "CONTRACT",
+          "code": "Contract#7"
+        },
+        "inputs": [
+          {
+            "param": "work_id",
+            "rule": "baseline",
+            "source": "spec",
+            "seeded": true
+          },
+          {
+            "param": "challenge_id",
+            "rule": "baseline",
+            "source": "spec",
+            "seeded": true
+          },
+          {
+            "param": "final_export_hash",
+            "rule": "attack:FF_BYTES_N",
+            "source": "type_boundary",
+            "seeded": true
+          },
+          {
+            "param": "timelapse_hash",
+            "rule": "baseline",
+            "source": "spec",
+            "nested": [
+              "spec"
+            ],
+            "seeded": true
+          }
+        ]
+      },
+      {
+        "functionName": "seal_work",
+        "vectorName": "timelapse_hash::NONE",
+        "mode": "simulation",
+        "signal": "SECURE",
+        "outcome": {
+          "result": "rejected",
+          "blockedBy": "CONTRACT",
+          "code": "Contract#7"
+        },
+        "inputs": [
+          {
+            "param": "work_id",
+            "rule": "baseline",
+            "source": "spec",
+            "seeded": true
+          },
+          {
+            "param": "challenge_id",
+            "rule": "baseline",
+            "source": "spec",
+            "seeded": true
+          },
+          {
+            "param": "final_export_hash",
+            "rule": "baseline",
+            "source": "spec",
+            "seeded": true
+          },
+          {
+            "param": "timelapse_hash",
+            "rule": "attack:NONE",
+            "source": "type_boundary",
+            "nested": [
+              "type_boundary"
+            ],
+            "seeded": true
+          }
+        ]
+      },
+      {
+        "functionName": "seal_work",
+        "vectorName": "timelapse_hash::SOME_BASELINE",
+        "mode": "simulation",
+        "signal": "SECURE",
+        "outcome": {
+          "result": "rejected",
+          "blockedBy": "CONTRACT",
+          "code": "Contract#7"
+        },
+        "inputs": [
+          {
+            "param": "work_id",
+            "rule": "baseline",
+            "source": "spec",
+            "seeded": true
+          },
+          {
+            "param": "challenge_id",
+            "rule": "baseline",
+            "source": "spec",
+            "seeded": true
+          },
+          {
+            "param": "final_export_hash",
+            "rule": "baseline",
+            "source": "spec",
+            "seeded": true
+          },
+          {
+            "param": "timelapse_hash",
+            "rule": "attack:SOME_BASELINE",
+            "source": "type_boundary",
+            "nested": [
+              "type_boundary"
+            ],
+            "seeded": true
+          }
+        ]
+      },
+      {
+        "functionName": "__constructor",
+        "vectorName": "admin::RANDOM_ADDR_A",
+        "mode": "simulation",
+        "signal": "SECURE",
+        "outcome": {
+          "result": "rejected",
+          "blockedBy": "CONTEXT",
+          "code": "scecInvalidAction"
+        },
+        "inputs": [
+          {
+            "param": "admin",
+            "rule": "attack:RANDOM_ADDR_A",
+            "source": "test_data",
+            "seeded": true
+          },
+          {
+            "param": "challenge_ttl_secs",
+            "rule": "baseline",
+            "source": "spec",
+            "seeded": true
+          },
+          {
+            "param": "min_milestone_interval_secs",
+            "rule": "baseline",
+            "source": "spec",
+            "seeded": true
+          }
+        ]
+      },
+      {
+        "functionName": "__constructor",
+        "vectorName": "admin::RANDOM_ADDR_B",
+        "mode": "simulation",
+        "signal": "SECURE",
+        "outcome": {
+          "result": "rejected",
+          "blockedBy": "CONTEXT",
+          "code": "scecInvalidAction"
+        },
+        "inputs": [
+          {
+            "param": "admin",
+            "rule": "attack:RANDOM_ADDR_B",
+            "source": "test_data",
+            "seeded": true
+          },
+          {
+            "param": "challenge_ttl_secs",
+            "rule": "baseline",
+            "source": "spec",
+            "seeded": true
+          },
+          {
+            "param": "min_milestone_interval_secs",
+            "rule": "baseline",
+            "source": "spec",
+            "seeded": true
+          }
+        ]
+      },
+      {
+        "functionName": "__constructor",
+        "vectorName": "challenge_ttl_secs::ZERO",
+        "mode": "simulation",
+        "signal": "SECURE",
+        "outcome": {
+          "result": "rejected",
+          "blockedBy": "CONTEXT",
+          "code": "scecInvalidAction"
+        },
+        "inputs": [
+          {
+            "param": "admin",
+            "rule": "baseline",
+            "source": "test_data",
+            "seeded": true
+          },
+          {
+            "param": "challenge_ttl_secs",
+            "rule": "attack:ZERO",
+            "source": "type_boundary",
+            "seeded": true
+          },
+          {
+            "param": "min_milestone_interval_secs",
+            "rule": "baseline",
+            "source": "spec",
+            "seeded": true
+          }
+        ]
+      },
+      {
+        "functionName": "__constructor",
+        "vectorName": "challenge_ttl_secs::ONE",
+        "mode": "simulation",
+        "signal": "SECURE",
+        "outcome": {
+          "result": "rejected",
+          "blockedBy": "CONTEXT",
+          "code": "scecInvalidAction"
+        },
+        "inputs": [
+          {
+            "param": "admin",
+            "rule": "baseline",
+            "source": "test_data",
+            "seeded": true
+          },
+          {
+            "param": "challenge_ttl_secs",
+            "rule": "attack:ONE",
+            "source": "type_boundary",
+            "seeded": true
+          },
+          {
+            "param": "min_milestone_interval_secs",
+            "rule": "baseline",
+            "source": "spec",
+            "seeded": true
+          }
+        ]
+      },
+      {
+        "functionName": "__constructor",
+        "vectorName": "challenge_ttl_secs::MAX_U64",
+        "mode": "simulation",
+        "signal": "SECURE",
+        "outcome": {
+          "result": "rejected",
+          "blockedBy": "CONTEXT",
+          "code": "scecInvalidAction"
+        },
+        "inputs": [
+          {
+            "param": "admin",
+            "rule": "baseline",
+            "source": "test_data",
+            "seeded": true
+          },
+          {
+            "param": "challenge_ttl_secs",
+            "rule": "attack:MAX_U64",
+            "source": "type_boundary",
+            "seeded": true
+          },
+          {
+            "param": "min_milestone_interval_secs",
+            "rule": "baseline",
+            "source": "spec",
+            "seeded": true
+          }
+        ]
+      },
+      {
+        "functionName": "__constructor",
+        "vectorName": "min_milestone_interval_secs::ZERO",
+        "mode": "simulation",
+        "signal": "SECURE",
+        "outcome": {
+          "result": "rejected",
+          "blockedBy": "CONTEXT",
+          "code": "scecInvalidAction"
+        },
+        "inputs": [
+          {
+            "param": "admin",
+            "rule": "baseline",
+            "source": "test_data",
+            "seeded": true
+          },
+          {
+            "param": "challenge_ttl_secs",
+            "rule": "baseline",
+            "source": "spec",
+            "seeded": true
+          },
+          {
+            "param": "min_milestone_interval_secs",
+            "rule": "attack:ZERO",
+            "source": "type_boundary",
+            "seeded": true
+          }
+        ]
+      },
+      {
+        "functionName": "__constructor",
+        "vectorName": "min_milestone_interval_secs::ONE",
+        "mode": "simulation",
+        "signal": "SECURE",
+        "outcome": {
+          "result": "rejected",
+          "blockedBy": "CONTEXT",
+          "code": "scecInvalidAction"
+        },
+        "inputs": [
+          {
+            "param": "admin",
+            "rule": "baseline",
+            "source": "test_data",
+            "seeded": true
+          },
+          {
+            "param": "challenge_ttl_secs",
+            "rule": "baseline",
+            "source": "spec",
+            "seeded": true
+          },
+          {
+            "param": "min_milestone_interval_secs",
+            "rule": "attack:ONE",
+            "source": "type_boundary",
+            "seeded": true
+          }
+        ]
+      },
+      {
+        "functionName": "__constructor",
+        "vectorName": "min_milestone_interval_secs::MAX_U64",
+        "mode": "simulation",
+        "signal": "SECURE",
+        "outcome": {
+          "result": "rejected",
+          "blockedBy": "CONTEXT",
+          "code": "scecInvalidAction"
+        },
+        "inputs": [
+          {
+            "param": "admin",
+            "rule": "baseline",
+            "source": "test_data",
+            "seeded": true
+          },
+          {
+            "param": "challenge_ttl_secs",
+            "rule": "baseline",
+            "source": "spec",
+            "seeded": true
+          },
+          {
+            "param": "min_milestone_interval_secs",
+            "rule": "attack:MAX_U64",
+            "source": "type_boundary",
+            "seeded": true
+          }
+        ]
+      },
+      {
+        "functionName": "__constructor",
+        "vectorName": "UNAUTHORIZED_ADDR_CALL",
+        "mode": "simulation",
+        "signal": "SECURE",
+        "outcome": {
+          "result": "rejected",
+          "blockedBy": "CONTEXT",
+          "code": "scecInvalidAction"
+        },
+        "inputs": [
+          {
+            "param": "admin",
+            "rule": "baseline",
+            "source": "test_data",
+            "seeded": true
+          },
+          {
+            "param": "challenge_ttl_secs",
+            "rule": "baseline",
+            "source": "spec",
+            "seeded": true
+          },
+          {
+            "param": "min_milestone_interval_secs",
+            "rule": "baseline",
+            "source": "spec",
+            "seeded": true
+          }
+        ]
+      },
+      {
+        "functionName": "extend_work_ttl",
+        "vectorName": "work_id::EMPTY_STR",
+        "mode": "simulation",
+        "signal": "SECURE",
+        "outcome": {
+          "result": "rejected",
+          "blockedBy": "CONTRACT",
+          "code": "Contract#7"
+        },
+        "inputs": [
+          {
+            "param": "work_id",
+            "rule": "attack:EMPTY_STR",
+            "source": "type_boundary",
+            "seeded": true
+          }
+        ]
+      },
+      {
+        "functionName": "extend_work_ttl",
+        "vectorName": "work_id::LONG_STR",
+        "mode": "simulation",
+        "signal": "SECURE",
+        "outcome": {
+          "result": "rejected",
+          "blockedBy": "CONTRACT",
+          "code": "Contract#7"
+        },
+        "inputs": [
+          {
+            "param": "work_id",
+            "rule": "attack:LONG_STR",
+            "source": "type_boundary",
+            "seeded": true
+          }
+        ]
+      },
+      {
+        "functionName": "issue_challenge",
+        "vectorName": "work_id::EMPTY_STR",
+        "mode": "simulation",
+        "signal": "SECURE",
+        "outcome": {
+          "result": "rejected",
+          "blockedBy": "CONTRACT",
+          "code": "Contract#7"
+        },
+        "inputs": [
+          {
+            "param": "work_id",
+            "rule": "attack:EMPTY_STR",
+            "source": "type_boundary",
+            "seeded": true
+          },
+          {
+            "param": "caller",
+            "rule": "baseline",
+            "source": "test_data",
+            "seeded": true
+          }
+        ]
+      },
+      {
+        "functionName": "issue_challenge",
+        "vectorName": "work_id::LONG_STR",
+        "mode": "simulation",
+        "signal": "SECURE",
+        "outcome": {
+          "result": "rejected",
+          "blockedBy": "CONTRACT",
+          "code": "Contract#7"
+        },
+        "inputs": [
+          {
+            "param": "work_id",
+            "rule": "attack:LONG_STR",
+            "source": "type_boundary",
+            "seeded": true
+          },
+          {
+            "param": "caller",
+            "rule": "baseline",
+            "source": "test_data",
+            "seeded": true
+          }
+        ]
+      },
+      {
+        "functionName": "issue_challenge",
+        "vectorName": "caller::RANDOM_ADDR_A",
+        "mode": "simulation",
+        "signal": "SECURE",
+        "outcome": {
+          "result": "rejected",
+          "blockedBy": "CONTRACT",
+          "code": "Contract#7"
+        },
+        "inputs": [
+          {
+            "param": "work_id",
+            "rule": "baseline",
+            "source": "spec",
+            "seeded": true
+          },
+          {
+            "param": "caller",
+            "rule": "attack:RANDOM_ADDR_A",
+            "source": "test_data",
+            "seeded": true
+          }
+        ]
+      },
+      {
+        "functionName": "issue_challenge",
+        "vectorName": "caller::RANDOM_ADDR_B",
+        "mode": "simulation",
+        "signal": "SECURE",
+        "outcome": {
+          "result": "rejected",
+          "blockedBy": "CONTRACT",
+          "code": "Contract#7"
+        },
+        "inputs": [
+          {
+            "param": "work_id",
+            "rule": "baseline",
+            "source": "spec",
+            "seeded": true
+          },
+          {
+            "param": "caller",
+            "rule": "attack:RANDOM_ADDR_B",
+            "source": "test_data",
+            "seeded": true
+          }
+        ]
+      },
+      {
+        "functionName": "issue_challenge",
+        "vectorName": "UNAUTHORIZED_ADDR_CALL",
+        "mode": "simulation",
+        "signal": "SECURE",
+        "outcome": {
+          "result": "rejected",
+          "blockedBy": "CONTRACT",
+          "code": "Contract#7"
+        },
+        "inputs": [
+          {
+            "param": "work_id",
+            "rule": "baseline",
+            "source": "spec",
+            "seeded": true
+          },
+          {
+            "param": "caller",
+            "rule": "baseline",
+            "source": "test_data",
+            "seeded": true
+          }
+        ]
+      },
+      {
+        "functionName": "record_milestone",
+        "vectorName": "work_id::EMPTY_STR",
+        "mode": "simulation",
+        "signal": "SECURE",
+        "outcome": {
+          "result": "rejected",
+          "blockedBy": "CONTRACT",
+          "code": "Contract#7"
+        },
+        "inputs": [
+          {
+            "param": "work_id",
+            "rule": "attack:EMPTY_STR",
+            "source": "type_boundary",
+            "seeded": true
+          },
+          {
+            "param": "challenge_id",
+            "rule": "baseline",
+            "source": "spec",
+            "seeded": true
+          },
+          {
+            "param": "evidence_hashes",
+            "rule": "baseline",
+            "source": "spec",
+            "nested": [
+              "spec"
+            ],
+            "seeded": true
+          },
+          {
+            "param": "label",
+            "rule": "baseline",
+            "source": "spec",
+            "seeded": true
+          }
+        ]
+      },
+      {
+        "functionName": "record_milestone",
+        "vectorName": "work_id::LONG_STR",
+        "mode": "simulation",
+        "signal": "SECURE",
+        "outcome": {
+          "result": "rejected",
+          "blockedBy": "CONTRACT",
+          "code": "Contract#7"
+        },
+        "inputs": [
+          {
+            "param": "work_id",
+            "rule": "attack:LONG_STR",
+            "source": "type_boundary",
+            "seeded": true
+          },
+          {
+            "param": "challenge_id",
+            "rule": "baseline",
+            "source": "spec",
+            "seeded": true
+          },
+          {
+            "param": "evidence_hashes",
+            "rule": "baseline",
+            "source": "spec",
+            "nested": [
+              "spec"
+            ],
+            "seeded": true
+          },
+          {
+            "param": "label",
+            "rule": "baseline",
+            "source": "spec",
+            "seeded": true
+          }
+        ]
+      },
+      {
+        "functionName": "record_milestone",
+        "vectorName": "challenge_id::ZERO",
+        "mode": "simulation",
+        "signal": "SECURE",
+        "outcome": {
+          "result": "rejected",
+          "blockedBy": "CONTRACT",
+          "code": "Contract#7"
+        },
+        "inputs": [
+          {
+            "param": "work_id",
+            "rule": "baseline",
+            "source": "spec",
+            "seeded": true
+          },
+          {
+            "param": "challenge_id",
+            "rule": "attack:ZERO",
+            "source": "type_boundary",
+            "seeded": true
+          },
+          {
+            "param": "evidence_hashes",
+            "rule": "baseline",
+            "source": "spec",
+            "nested": [
+              "spec"
+            ],
+            "seeded": true
+          },
+          {
+            "param": "label",
+            "rule": "baseline",
+            "source": "spec",
+            "seeded": true
+          }
+        ]
+      },
+      {
+        "functionName": "record_milestone",
+        "vectorName": "challenge_id::ONE",
+        "mode": "simulation",
+        "signal": "SECURE",
+        "outcome": {
+          "result": "rejected",
+          "blockedBy": "CONTRACT",
+          "code": "Contract#7"
+        },
+        "inputs": [
+          {
+            "param": "work_id",
+            "rule": "baseline",
+            "source": "spec",
+            "seeded": true
+          },
+          {
+            "param": "challenge_id",
+            "rule": "attack:ONE",
+            "source": "type_boundary",
+            "seeded": true
+          },
+          {
+            "param": "evidence_hashes",
+            "rule": "baseline",
+            "source": "spec",
+            "nested": [
+              "spec"
+            ],
+            "seeded": true
+          },
+          {
+            "param": "label",
+            "rule": "baseline",
+            "source": "spec",
+            "seeded": true
+          }
+        ]
+      },
+      {
+        "functionName": "record_milestone",
+        "vectorName": "challenge_id::MAX_U64",
+        "mode": "simulation",
+        "signal": "SECURE",
+        "outcome": {
+          "result": "rejected",
+          "blockedBy": "CONTRACT",
+          "code": "Contract#7"
+        },
+        "inputs": [
+          {
+            "param": "work_id",
+            "rule": "baseline",
+            "source": "spec",
+            "seeded": true
+          },
+          {
+            "param": "challenge_id",
+            "rule": "attack:MAX_U64",
+            "source": "type_boundary",
+            "seeded": true
+          },
+          {
+            "param": "evidence_hashes",
+            "rule": "baseline",
+            "source": "spec",
+            "nested": [
+              "spec"
+            ],
+            "seeded": true
+          },
+          {
+            "param": "label",
+            "rule": "baseline",
+            "source": "spec",
+            "seeded": true
+          }
+        ]
+      },
+      {
+        "functionName": "record_milestone",
+        "vectorName": "evidence_hashes::EMPTY_VEC",
+        "mode": "simulation",
+        "signal": "SECURE",
+        "outcome": {
+          "result": "rejected",
+          "blockedBy": "CONTRACT",
+          "code": "Contract#7"
+        },
+        "inputs": [
+          {
+            "param": "work_id",
+            "rule": "baseline",
+            "source": "spec",
+            "seeded": true
+          },
+          {
+            "param": "challenge_id",
+            "rule": "baseline",
+            "source": "spec",
+            "seeded": true
+          },
+          {
+            "param": "evidence_hashes",
+            "rule": "attack:EMPTY_VEC",
+            "source": "type_boundary",
+            "nested": [
+              "type_boundary"
+            ],
+            "seeded": true
+          },
+          {
+            "param": "label",
+            "rule": "baseline",
+            "source": "spec",
+            "seeded": true
+          }
+        ]
+      },
+      {
+        "functionName": "record_milestone",
+        "vectorName": "evidence_hashes::ONE_ELEM_VEC",
+        "mode": "simulation",
+        "signal": "SECURE",
+        "outcome": {
+          "result": "rejected",
+          "blockedBy": "CONTRACT",
+          "code": "Contract#7"
+        },
+        "inputs": [
+          {
+            "param": "work_id",
+            "rule": "baseline",
+            "source": "spec",
+            "seeded": true
+          },
+          {
+            "param": "challenge_id",
+            "rule": "baseline",
+            "source": "spec",
+            "seeded": true
+          },
+          {
+            "param": "evidence_hashes",
+            "rule": "attack:ONE_ELEM_VEC",
+            "source": "type_boundary",
+            "nested": [
+              "type_boundary"
+            ],
+            "seeded": true
+          },
+          {
+            "param": "label",
+            "rule": "baseline",
+            "source": "spec",
+            "seeded": true
+          }
+        ]
+      },
+      {
+        "functionName": "record_milestone",
+        "vectorName": "evidence_hashes::TWO_ELEM_VEC",
+        "mode": "simulation",
+        "signal": "SECURE",
+        "outcome": {
+          "result": "rejected",
+          "blockedBy": "CONTRACT",
+          "code": "Contract#7"
+        },
+        "inputs": [
+          {
+            "param": "work_id",
+            "rule": "baseline",
+            "source": "spec",
+            "seeded": true
+          },
+          {
+            "param": "challenge_id",
+            "rule": "baseline",
+            "source": "spec",
+            "seeded": true
+          },
+          {
+            "param": "evidence_hashes",
+            "rule": "attack:TWO_ELEM_VEC",
+            "source": "type_boundary",
+            "nested": [
+              "type_boundary"
+            ],
+            "seeded": true
+          },
+          {
+            "param": "label",
+            "rule": "baseline",
+            "source": "spec",
+            "seeded": true
+          }
+        ]
+      },
+      {
+        "functionName": "record_milestone",
+        "vectorName": "label::EMPTY_STR",
+        "mode": "simulation",
+        "signal": "SECURE",
+        "outcome": {
+          "result": "rejected",
+          "blockedBy": "CONTRACT",
+          "code": "Contract#7"
+        },
+        "inputs": [
+          {
+            "param": "work_id",
+            "rule": "baseline",
+            "source": "spec",
+            "seeded": true
+          },
+          {
+            "param": "challenge_id",
+            "rule": "baseline",
+            "source": "spec",
+            "seeded": true
+          },
+          {
+            "param": "evidence_hashes",
+            "rule": "baseline",
+            "source": "spec",
+            "nested": [
+              "spec"
+            ],
+            "seeded": true
+          },
+          {
+            "param": "label",
+            "rule": "attack:EMPTY_STR",
+            "source": "type_boundary",
+            "seeded": true
+          }
+        ]
+      },
+      {
+        "functionName": "record_milestone",
+        "vectorName": "label::LONG_STR",
+        "mode": "simulation",
+        "signal": "SECURE",
+        "outcome": {
+          "result": "rejected",
+          "blockedBy": "CONTRACT",
+          "code": "Contract#7"
+        },
+        "inputs": [
+          {
+            "param": "work_id",
+            "rule": "baseline",
+            "source": "spec",
+            "seeded": true
+          },
+          {
+            "param": "challenge_id",
+            "rule": "baseline",
+            "source": "spec",
+            "seeded": true
+          },
+          {
+            "param": "evidence_hashes",
+            "rule": "baseline",
+            "source": "spec",
+            "nested": [
+              "spec"
+            ],
+            "seeded": true
+          },
+          {
+            "param": "label",
+            "rule": "attack:LONG_STR",
+            "source": "type_boundary",
+            "seeded": true
+          }
+        ]
+      },
+      {
+        "functionName": "set_challenge_ttl",
+        "vectorName": "new_ttl_secs::ZERO",
+        "mode": "simulation",
+        "signal": "SECURE",
+        "outcome": {
+          "result": "rejected",
+          "blockedBy": "CONTRACT",
+          "code": "Contract#7"
+        },
+        "inputs": [
+          {
+            "param": "new_ttl_secs",
+            "rule": "attack:ZERO",
+            "source": "type_boundary",
+            "seeded": true
+          }
+        ]
+      },
+      {
+        "functionName": "set_challenge_ttl",
+        "vectorName": "new_ttl_secs::ONE",
+        "mode": "simulation",
+        "signal": "SECURE",
+        "outcome": {
+          "result": "rejected",
+          "blockedBy": "CONTRACT",
+          "code": "Contract#7"
+        },
+        "inputs": [
+          {
+            "param": "new_ttl_secs",
+            "rule": "attack:ONE",
+            "source": "type_boundary",
+            "seeded": true
+          }
+        ]
+      },
+      {
+        "functionName": "set_challenge_ttl",
+        "vectorName": "new_ttl_secs::MAX_U64",
+        "mode": "simulation",
+        "signal": "SECURE",
+        "outcome": {
+          "result": "rejected",
+          "blockedBy": "CONTRACT",
+          "code": "Contract#7"
+        },
+        "inputs": [
+          {
+            "param": "new_ttl_secs",
+            "rule": "attack:MAX_U64",
+            "source": "type_boundary",
+            "seeded": true
+          }
+        ]
+      },
+      {
+        "functionName": "set_min_milestone_interval",
+        "vectorName": "new_interval_secs::ZERO",
+        "mode": "simulation",
+        "signal": "SECURE",
+        "outcome": {
+          "result": "accepted"
+        },
+        "inputs": [
+          {
+            "param": "new_interval_secs",
+            "rule": "attack:ZERO",
+            "source": "type_boundary",
+            "seeded": true
+          }
+        ]
+      },
+      {
+        "functionName": "set_min_milestone_interval",
+        "vectorName": "new_interval_secs::ONE",
+        "mode": "simulation",
+        "signal": "SECURE",
+        "outcome": {
+          "result": "accepted"
+        },
+        "inputs": [
+          {
+            "param": "new_interval_secs",
+            "rule": "attack:ONE",
+            "source": "type_boundary",
+            "seeded": true
+          }
+        ]
+      },
+      {
+        "functionName": "set_min_milestone_interval",
+        "vectorName": "new_interval_secs::MAX_U64",
+        "mode": "simulation",
+        "signal": "SECURE",
+        "outcome": {
+          "result": "rejected",
+          "blockedBy": "CONTRACT",
+          "code": "Contract#7"
+        },
+        "inputs": [
+          {
+            "param": "new_interval_secs",
+            "rule": "attack:MAX_U64",
+            "source": "type_boundary",
+            "seeded": true
+          }
+        ]
+      }
+    ]
+  },
+  "coverage": {
+    "functionsWithZeroInvocations": [
+      "get_config"
+    ],
+    "functionsWithoutParameters": [
+      "get_config"
+    ],
+    "operationalErrors": [
+      {
+        "functionName": "open_work",
+        "vectorName": "medium::OVERSIZE_SYMBOL",
+        "signal": "OPERATIONAL_ERROR",
+        "errorCode": "EXCEPTION",
+        "detail": "Operational error (EXCEPTION): XDR Write Error: got 64 bytes, max allowed is 32"
+      }
+    ],
+    "notEvaluated": [],
+    "vectorBudgetExhausted": false
+  },
+  "campaign": {
+    "mode": "simulate-only",
+    "refusedByBudget": 0,
+    "blockedSends": 0,
+    "functionsSkippedByLimit": [],
+    "contextKeysUsed": [],
+    "contextKeysUnused": []
+  },
+  "gate": {
+    "settings": {
+      "includeHypotheses": false,
+      "failOnIncomplete": false,
+      "timeoutSeconds": 1200
+    },
+    "exitCode": 0,
+    "triggered": [],
+    "decidedBy": null,
+    "reasons": [],
+    "counts": {
+      "supported": {
+        "CRITICAL": 0,
+        "HIGH": 0,
+        "MEDIUM": 0,
+        "LOW": 0,
+        "INFO": 0
+      },
+      "hypothesis": {
+        "CRITICAL": 0,
+        "HIGH": 0,
+        "MEDIUM": 0,
+        "LOW": 0,
+        "INFO": 0
+      },
+      "inconclusive": {
+        "CRITICAL": 0,
+        "HIGH": 0,
+        "MEDIUM": 0,
+        "LOW": 0,
+        "INFO": 0
+      }
+    },
+    "incomplete": [
+      "1 operational error(s)"
+    ]
+  }
+}
