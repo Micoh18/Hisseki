@@ -40,6 +40,13 @@ export const metadata: Metadata = {
   description:
     "Hisseki anchors the creative process of an artwork on Stellar: ledger-bound challenges, timestamped milestones and a seal anyone can verify without a wallet.",
   icons: { icon: "/brand/seal.svg" },
+  // Social card designed in Figma (page "04 · Assets", "OG · EN"). Pages with their own card override it.
+  openGraph: {
+    type: "website",
+    siteName: "Hisseki",
+    images: [{ url: "/og/hisseki-en.jpg", width: 1200, height: 630, alt: "The stroke can be imitated. The trail can't. — Hisseki" }],
+  },
+  twitter: { card: "summary_large_image", images: ["/og/hisseki-en.jpg"] },
 };
 
 export default function RootLayout({ children }: LayoutProps<"/">) {

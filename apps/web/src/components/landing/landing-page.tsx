@@ -54,7 +54,10 @@ export function landingMetadata(locale: Locale): Metadata {
       title: t.ogTitle,
       description: t.description,
       url: landingPath(locale),
+      // Designed in Figma (page "04 · Assets", "OG · EN" / "OG · ES").
+      images: [{ url: `/og/hisseki-${locale}.jpg`, width: 1200, height: 630, alt: t.ogTitle }],
     },
+    twitter: { card: "summary_large_image", title: t.ogTitle, description: t.description, images: [`/og/hisseki-${locale}.jpg`] },
   };
 }
 
