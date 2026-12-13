@@ -32,7 +32,7 @@ export function stepsFor(timeline: VerificationTimeline): StepperStep[] {
   }
   return [
     { label: "Start", status: count >= 1 ? "complete" : "active" },
-    { label: "Progress", status: count >= MIN_MILESTONES_TO_SEAL ? "complete" : count >= 1 ? "active" : "pending" },
+    { label: "Progress", status: count >= 2 ? "complete" : count >= 1 ? "active" : "pending" },
     { label: "Seal", status: count >= MIN_MILESTONES_TO_SEAL ? "active" : "pending" },
   ];
 }

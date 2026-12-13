@@ -18,8 +18,12 @@ export const MEDIUMS = [
   { value: "design", label: "Design" },
 ] as const;
 
-/** Sealing unlocks after this many recorded milestones (app rule). */
-export const MIN_MILESTONES_TO_SEAL = 2;
+/**
+ * Sealing unlocks after this many recorded milestones. Same as the contract:
+ * the seal takes a fresh code in a later ledger, so one milestone plus the seal
+ * are already two moments in time. Artists choose how many milestones to add.
+ */
+export const MIN_MILESTONES_TO_SEAL = 1;
 
 export function workIdFor(session: WalletSession, slug: string): string {
   return canonicalWorkId(session.address, slug);

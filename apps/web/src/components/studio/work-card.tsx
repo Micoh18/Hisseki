@@ -29,16 +29,15 @@ export interface WorkCardProps {
   className?: string;
 }
 
-/** Start · Progress · Seal. Sealing unlocks after two milestones. */
+/** Start · Progress · Seal. Sealing unlocks after the first milestone; more are up to the artist. */
 function stepsDone(status: WorkCardProps["status"], count: number) {
   if (status === "sealed") return 3;
   return Math.min(count, 2);
 }
 
 function nextStep(count: number) {
-  if (count === 0) return "Next: M1 · Start";
-  if (count === 1) return "Next: M2 · Progress";
-  return "Next: another milestone, or close and seal";
+  if (count === 0) return "Next: your first milestone";
+  return `Next: M${count + 1} when you progress, or seal`;
 }
 
 const plural = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`;
@@ -121,7 +120,7 @@ export function WorkCard({
           ) : (
             <span className="inline-flex items-center gap-1 rounded-full bg-subtle px-3 py-1 text-label-s text-secondary">
               <span className="size-2 rounded-full border-[1.5px] border-secondary" aria-hidden />
-              {draft ? "Draft" : "In process"}
+              Draft
             </span>
           )}
           <span className="text-mono-s text-secondary">
@@ -129,9 +128,7 @@ export function WorkCard({
               ? [plural(milestoneCount, "milestone", "milestones"), span ? `${span.value} ${span.unit}` : null]
                   .filter(Boolean)
                   .join(" · ")
-              : milestoneCount > 2
-                ? `${done}/3 steps · ${plural(milestoneCount, "milestone", "milestones")}`
-                : `${done}/3 steps`}
+              : plural(milestoneCount, "milestone", "milestones")}
           </span>
         </div>
 
@@ -147,9 +144,9 @@ export function WorkCard({
               <Link
                 href={href}
                 className="inline-flex shrink-0 items-center gap-1 rounded-xs text-label-s text-ink hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink"
-                aria-label={`Continue ${title}`}
+                aria-label={`${milestoneCount === 0 ? "Start" : "Add a milestone to"} ${title}`}
               >
-                Continue
+                {milestoneCount === 0 ? "Start" : "Add milestone"}
                 <Icon name="arrow-right" size={14} />
               </Link>
             </div>

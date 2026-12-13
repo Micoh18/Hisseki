@@ -72,7 +72,7 @@ export function SealFlow({ slug }: { slug: string }) {
   if (timeline.milestoneCount < MIN_MILESTONES_TO_SEAL) {
     return (
       <WorkMessage title="Not ready to seal yet" action={<ButtonLink href={hub} kind="ink">Back to the work</ButtonLink>}>
-        Sealing unlocks after {MIN_MILESTONES_TO_SEAL} saved milestones. This work has {timeline.milestoneCount}.
+        Sealing unlocks after your first saved milestone. This work has none yet.
       </WorkMessage>
     );
   }

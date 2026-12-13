@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { HissekiProtocolError, type VerificationTimeline } from "@hisseki/sdk";
 import {
   ChallengeCard,
@@ -111,6 +111,9 @@ function HubReady({
   reload: () => Promise<void>;
 }) {
   const [restored] = useState(() => restoreChallenge(workId, timeline));
+  // HubReady mounts only after the chain read, in the browser, like restoreChallenge above.
+  const [saved] = useState(() => readSaved(workId));
+  useEffect(() => clearSaved(workId), [workId]);
   const [live, setLive] = useState<StoredChallenge | null>(restored.live);
   const [foreign, setForeign] = useState(restored.foreign);
   const [hashed, setHashed] = useState<HashedFile | null>(null);
@@ -271,7 +274,8 @@ function HubReady({
     } catch (failure) {
       if (!isCancelled(failure)) logFailure("publish capture", failure);
     }
-    // Reload remounts this view with the new milestone count.
+    // Reload remounts this view with the new milestone count; the next view says it was saved.
+    markSaved(workId, milestone.index);
     await reload();
   };
 
@@ -312,6 +316,20 @@ function HubReady({
       <PendingUploads session={session} slug={slug} items={pending} onDone={() => void reload()} />
 
       {error && <Notice tone="error">{error}</Notice>}
+      {saved !== null && !sealed && (
+        <Notice
+          tone="success"
+          action={
+            <ButtonLink href="/studio" kind="outline">
+              Back to my works
+            </ButtonLink>
+          }
+        >
+          <span className="font-medium">M{saved + 1} is saved on Stellar.</span> Your work stays as a draft: come back
+          when you have made progress and add the next milestone, or seal it once it is finished. Saved milestones are
+          public; a draft only means the work is not sealed yet.
+        </Notice>
+      )}
 
       <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_380px]">
         <div className="flex flex-col gap-6">
@@ -418,8 +436,8 @@ function HubReady({
             {sealed
               ? "The record is closed. Share the link so anyone can check the process."
               : canSeal
-                ? "You can keep adding milestones, or close the work with a final code and your export."
-                : `Unlocks after M${MIN_MILESTONES_TO_SEAL} · Progress.`}
+                ? "Add as many milestones as your process has, now or another day. Seal when the work is finished."
+                : "Unlocks after your first milestone."}
           </p>
           <dl className="flex flex-col gap-2 rounded-md bg-subtle px-4 py-3 text-body-s">
             <div className="flex justify-between gap-2">
@@ -552,4 +570,33 @@ function milestoneItems(
     items.push({ key: "next", title: milestoneName(timeline.milestoneCount), status: "next", note: "Next step" });
   }
   return items;
+}
+
+/** The milestone just saved, kept for the view that mounts after the reload. */
+const savedKey = (workId: string) => `hisseki:saved:${workId}`;
+
+function markSaved(workId: string, index: number) {
+  try {
+    sessionStorage.setItem(savedKey(workId), String(index));
+  } catch {
+    // Storage blocked: the notice is a courtesy.
+  }
+}
+
+function readSaved(workId: string): number | null {
+  try {
+    const raw = sessionStorage.getItem(savedKey(workId));
+    const index = raw === null ? NaN : Number(raw);
+    return Number.isInteger(index) && index >= 0 ? index : null;
+  } catch {
+    return null;
+  }
+}
+
+function clearSaved(workId: string) {
+  try {
+    sessionStorage.removeItem(savedKey(workId));
+  } catch {
+    // Nothing to clear.
+  }
 }

@@ -121,6 +121,7 @@ export type ChainSummary =
       status: "in_process" | "sealed";
       milestoneCount: number;
       openedAt: number;
+      lastMilestoneAt: number | null;
       sealedAt: number | null;
       spanSeconds: number;
     }

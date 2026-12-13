@@ -92,7 +92,7 @@ export function WorksList() {
           <h1 className="text-fude-l text-ink">My works</h1>
           {!empty && (
             <p className="text-body-m text-secondary">
-              {plural(works.length, "work", "works")} · {sealedCount} sealed · {inProcessCount} in process
+              {plural(works.length, "work", "works")} · {sealedCount} sealed · {plural(inProcessCount, "draft", "drafts")}
             </p>
           )}
         </div>
@@ -101,7 +101,7 @@ export function WorksList() {
             {(
               [
                 ["all", "All"],
-                ["in_process", "In process"],
+                ["in_process", "Drafts"],
                 ["sealed", "Sealed"],
               ] as const
             ).map(([value, label]) => (
@@ -148,8 +148,9 @@ export function WorksList() {
 
       <p className="flex items-start gap-2 rounded-md bg-subtle px-4 py-3 text-body-s text-secondary">
         <Icon name="shield-check" size={16} className="mt-0.5 shrink-0" />
-        You confirm each milestone on this device and it is recorded on Stellar at no cost to you. The fingerprint of
-        every capture is computed in your browser.
+        A draft is a work you have not sealed yet: add milestones whenever you make progress, and seal it when it is
+        finished. Each milestone you confirm on this device is recorded on Stellar at no cost to you and is public; the
+        fingerprint of every capture is computed in your browser.
       </p>
     </StudioPage>
   );
@@ -185,6 +186,7 @@ function StudioWorkCard({ work, cover }: { work: StudioWork; cover: string | nul
         status={chain.status}
         milestoneCount={chain.milestoneCount}
         openedAt={chain.openedAt}
+        lastMilestoneAt={chain.lastMilestoneAt}
         sealedAt={chain.sealedAt}
         spanSeconds={chain.spanSeconds}
         coverUrl={cover}

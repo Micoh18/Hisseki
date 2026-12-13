@@ -16,7 +16,7 @@ const MAX_WORKS = 200;
 const limiter = new RateLimiter(envLimit("STUDIO_WORKS_PER_10_MIN", 120), 10 * 60 * 1000);
 
 type ChainState =
-  | { state: "found"; status: VerificationTimeline["status"]; milestoneCount: number; openedAt: number; sealedAt: number | null; spanSeconds: number }
+  | { state: "found"; status: VerificationTimeline["status"]; milestoneCount: number; openedAt: number; lastMilestoneAt: number | null; sealedAt: number | null; spanSeconds: number }
   | { state: "not_found" }
   | { state: "unavailable" };
 
@@ -30,6 +30,7 @@ async function chainState(artist: string, slug: string): Promise<ChainState> {
       status: timeline.status,
       milestoneCount: timeline.milestoneCount,
       openedAt: timeline.work.openedAt,
+      lastMilestoneAt: timeline.milestones.at(-1)?.timestamp ?? null,
       sealedAt: timeline.seal?.sealedAt ?? null,
       spanSeconds: timeline.spanSeconds,
     };
