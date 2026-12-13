@@ -10,11 +10,27 @@ import { SiteFooter } from "./site-footer";
 import { SiteNav } from "./site-nav";
 
 /*
- * Landing videos (Figma video slots 01 and 02) drop in here once real files
- * exist, e.g. { src: "/landing/hero-16x9.mp4", poster: "/landing/hero.webp", badge: "Ambient loop · 8s" }.
- * Figma's posters are placeholders and are intentionally not shipped.
+ * Ambient loops from the Figma page "04 · Assets": material and light only,
+ * never hands or artwork. The files live in public/landing/, which git ignores;
+ * they ship with the Vercel CLI deploy. PROCESS_VIDEO (slot 02) waits for a
+ * real artist's timelapse, so it is never generated.
  */
-const HERO_VIDEO: LandingVideo | undefined = undefined;
+const L = "/landing/hisseki-";
+const HERO_VIDEO: LandingVideo = {
+  webm: `${L}hero-papel-espera-16x9.webm`,
+  mp4: `${L}hero-papel-espera-16x9.mp4`,
+  poster: `${L}hero-papel-espera-16x9-poster.jpg`,
+  portrait: {
+    webm: `${L}hero-papel-espera-9x16.webm`,
+    mp4: `${L}hero-papel-espera-9x16.mp4`,
+    poster: `${L}hero-papel-espera-9x16-poster.jpg`,
+  },
+};
+const PROTOCOL_VIDEO: LandingVideo = {
+  webm: `${L}protocolo-tinta-sumi-16x9.webm`,
+  mp4: `${L}protocolo-tinta-sumi-16x9.mp4`,
+  poster: `${L}protocolo-tinta-sumi-16x9-poster.jpg`,
+};
 const PROCESS_VIDEO: LandingVideo | undefined = undefined;
 
 export function landingMetadata(locale: Locale): Metadata {
@@ -49,7 +65,7 @@ export function LandingPage({ locale }: { locale: Locale }) {
         <HowItWorksSection copy={copy} locale={locale} video={PROCESS_VIDEO} />
         <VerificationPreview copy={copy} locale={locale} />
         <ValueSection copy={copy} />
-        <ProtocolSection copy={copy} network={chainEnv().network} />
+        <ProtocolSection copy={copy} network={chainEnv().network} video={PROTOCOL_VIDEO} />
         <FinalCta copy={copy} />
       </main>
       <SiteFooter locale={locale} />

@@ -28,7 +28,10 @@ export function SiteFooter({ locale = "en" }: { locale?: Locale }) {
           </nav>
         </div>
         <div className="flex flex-col gap-3 text-secondary lg:flex-row lg:items-center lg:justify-between">
-          <p className="text-body-s">{t.footer.made}</p>
+          <div className="flex flex-col gap-1">
+            <p className="text-body-s">{t.footer.made}</p>
+            <p className="text-body-s">{t.footer.footage}</p>
+          </div>
           <p className="text-body-s">Build Your Bridge 2026: Stellar Chile, Stellar Türkiye {locale === "es" ? "y" : "and"} Rise In</p>
         </div>
       </div>

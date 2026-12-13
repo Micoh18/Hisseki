@@ -101,7 +101,7 @@ export interface LandingCopy {
     haveLink: string;
   };
   verifyForm: { label: string; placeholder: string; submit: string; error: string };
-  footer: { tagline: string; made: string };
+  footer: { tagline: string; made: string; footage: string };
   units: { day: string; days: string; hour: string; hours: string; minute: string; minutes: string; second: string; seconds: string };
   sealedBy: string;
   sealed: string;
@@ -244,6 +244,7 @@ const en: LandingCopy = {
   footer: {
     tagline: "Hisseki, proof of human process on Stellar",
     made: "© 2026 Hisseki. Made in Chile for artists everywhere.",
+    footage: "The ambient footage on this page is AI-generated. Every artwork and process we show is human-made.",
   },
   units: { day: "day", days: "days", hour: "hour", hours: "hours", minute: "minute", minutes: "minutes", second: "second", seconds: "seconds" },
   sealedBy: "Sealed by Hisseki",
@@ -387,6 +388,7 @@ const es: LandingCopy = {
   footer: {
     tagline: "Hisseki, prueba de proceso humano sobre Stellar",
     made: "© 2026 Hisseki. Hecho en Chile para artistas en todas partes.",
+    footage: "Las imágenes ambientales de esta página son generadas con IA. Toda obra y proceso que mostramos es humano.",
   },
   units: { day: "día", days: "días", hour: "hora", hours: "horas", minute: "minuto", minutes: "minutos", second: "segundo", seconds: "segundos" },
   sealedBy: "Sealed by Hisseki",

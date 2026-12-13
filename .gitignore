@@ -10,3 +10,7 @@ hisseki-docs/
 
 # Private planning archive
 .private-docs*
+
+# Landing videos and posters (generated ambient footage): deployed with the Vercel CLI,
+# not versioned. Source: Figma page "04 · Assets".
+apps/web/public/landing/

@@ -34,8 +34,10 @@ export function Hero({
     <section aria-labelledby="hero-title" className="relative isolate overflow-hidden">
       {video && (
         <div className="absolute inset-0 -z-10" aria-hidden>
-          <LoopVideo video={video} className="size-full object-cover opacity-60 motion-reduce:hidden" />
-          <div className="absolute inset-x-0 bottom-0 h-[220px] bg-gradient-to-b from-archive/0 to-archive" />
+          <div className="absolute inset-0 opacity-55">
+            <LoopVideo video={video} className="size-full object-cover" />
+          </div>
+          <div className="absolute inset-x-0 bottom-0 h-[260px] bg-gradient-to-b from-archive/0 to-archive" />
         </div>
       )}
 

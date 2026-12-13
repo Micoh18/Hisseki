@@ -5,6 +5,7 @@ import { ButtonLink } from "@/components/ui/button";
 import { Icon, type IconName } from "@/components/ui/icon";
 import { VerifyForm } from "@/components/verify-form";
 import type { LandingCopy } from "./copy";
+import { LoopVideo, type LandingVideo } from "./media";
 import { Container, SectionHead } from "./primitives";
 
 /**
@@ -134,10 +135,16 @@ const CODE: Token[][] = [
 const METHODS = ["openWork()", "issueChallenge()", "recordMilestone()", "sealWork()", "verify()"];
 
 /** Section 6 · Protocol + SDK, "Sumi ink" (Figma 50:1368). */
-export function ProtocolSection({ copy, network }: { copy: LandingCopy; network: string }) {
+export function ProtocolSection({ copy, network, video }: { copy: LandingCopy; network: string; video?: LandingVideo }) {
   const t = copy.protocol;
   return (
-    <section id="protocol" aria-labelledby="protocol-title" className="bg-ink py-16 text-on-ink lg:py-28">
+    <section id="protocol" aria-labelledby="protocol-title" className="relative isolate overflow-hidden bg-ink py-16 text-on-ink lg:py-28">
+      {/* Sumi ink as material, barely there behind the code (Figma 04 · Assets). */}
+      {video && (
+        <div className="absolute inset-0 -z-10 opacity-45" aria-hidden>
+          <LoopVideo video={video} className="size-full object-cover" />
+        </div>
+      )}
       <Container className="flex flex-col gap-12 lg:flex-row lg:items-center lg:gap-16">
         <div className="flex flex-col gap-7 lg:w-[520px] lg:shrink-0">
           <h2 id="protocol-title" className="font-fude text-[36px] leading-[44px] lg:text-[52px] lg:leading-[60px]">
