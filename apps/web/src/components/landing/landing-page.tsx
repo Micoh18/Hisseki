@@ -32,11 +32,10 @@ const PROTOCOL_VIDEO: LandingVideo = {
   poster: `${L}protocolo-tinta-sumi-16x9-poster.jpg`,
 };
 const PROCESS_VIDEO: LandingVideo = {
-  webm: `${L}proceso-waranja.webm`,
-  mp4: `${L}proceso-waranja.mp4`,
-  poster: `${L}proceso-waranja-poster.jpg`,
-  badge: "Timelapse · ibisPaint",
-  square: true,
+  webm: `${L}proceso-calleroza.webm`,
+  mp4: `${L}proceso-calleroza.mp4`,
+  poster: `${L}proceso-calleroza-poster.jpg`,
+  badge: "Timelapse · 30 s",
 };
 
 export function landingMetadata(locale: Locale): Metadata {
