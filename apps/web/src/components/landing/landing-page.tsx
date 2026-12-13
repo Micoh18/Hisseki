@@ -12,8 +12,8 @@ import { SiteNav } from "./site-nav";
 /*
  * Ambient loops from the Figma page "04 · Assets": material and light only,
  * never hands or artwork. The files live in public/landing/, which git ignores;
- * they ship with the Vercel CLI deploy. PROCESS_VIDEO (slot 02) waits for a
- * real artist's timelapse, so it is never generated.
+ * they ship with the Vercel CLI deploy. PROCESS_VIDEO (slot 02) is never
+ * generated: it is the demo artist's own timelapse, shown with permission.
  */
 const L = "/landing/hisseki-";
 const HERO_VIDEO: LandingVideo = {
@@ -31,7 +31,13 @@ const PROTOCOL_VIDEO: LandingVideo = {
   mp4: `${L}protocolo-tinta-sumi-16x9.mp4`,
   poster: `${L}protocolo-tinta-sumi-16x9-poster.jpg`,
 };
-const PROCESS_VIDEO: LandingVideo | undefined = undefined;
+const PROCESS_VIDEO: LandingVideo = {
+  webm: `${L}proceso-waranja.webm`,
+  mp4: `${L}proceso-waranja.mp4`,
+  poster: `${L}proceso-waranja-poster.jpg`,
+  badge: "Timelapse · ibisPaint",
+  square: true,
+};
 
 export function landingMetadata(locale: Locale): Metadata {
   const t = COPY[locale].meta;

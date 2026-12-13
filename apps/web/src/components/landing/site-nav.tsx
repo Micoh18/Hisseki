@@ -4,6 +4,7 @@ import { ButtonLink } from "@/components/ui/button";
 import { Icon } from "@/components/ui/icon";
 import { demoEnv } from "@/lib/env";
 import { COPY, landingPath, LOCALES, type Locale } from "./copy";
+import { StartOrStudio } from "./start-or-studio";
 
 export interface NavLink {
   href: string;
@@ -68,9 +69,7 @@ export function SiteNav({ locale = "en", languageSwitch = false }: { locale?: Lo
             </ButtonLink>
           </span>
           <span className="hidden sm:contents">
-            <ButtonLink href="/login" kind="ink" icon="key">
-              {t.start}
-            </ButtonLink>
+            <StartOrStudio startLabel={t.start} studioLabel={t.studio} />
           </span>
 
           {/* No-JS disclosure menu for small screens. */}

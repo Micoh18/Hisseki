@@ -17,6 +17,8 @@ export interface LandingVideo extends VideoSource {
   portrait?: VideoSource & { poster?: string };
   /** Badge text, e.g. "Loop · 8s · 16:9". */
   badge?: string;
+  /** Square footage, such as a drawing app's timelapse. Defaults to 16:9. */
+  square?: boolean;
 }
 
 export function VideoBadge({ children }: { children: string }) {
@@ -67,7 +69,7 @@ export function LoopVideo({ video, className = "" }: { video: LandingVideo; clas
 export function ProcessVideo({ video, caption }: { video: LandingVideo; caption: string }) {
   return (
     <figure className="flex w-full flex-col gap-3.5 rounded-lg border border-hairline bg-canvas p-4 pb-3.5 lg:max-w-[672px]">
-      <div className="relative aspect-video overflow-hidden rounded-xs bg-subtle">
+      <div className={`relative overflow-hidden rounded-xs bg-subtle ${video.square ? "aspect-square" : "aspect-video"}`}>
         <LoopVideo video={video} className="size-full object-cover" />
         {video.badge && (
           <span className="absolute top-4 left-4">

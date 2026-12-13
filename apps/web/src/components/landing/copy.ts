@@ -19,6 +19,7 @@ export interface LandingCopy {
     protocol: string;
     verify: string;
     start: string;
+    studio: string;
     menu: string;
     languageLabel: string;
   };
@@ -120,6 +121,7 @@ const en: LandingCopy = {
     protocol: "Protocol / SDK",
     verify: "Verify a work",
     start: "Start with a passkey",
+    studio: "My works",
     menu: "Menu",
     languageLabel: "Language",
   },
@@ -168,7 +170,7 @@ const en: LandingCopy = {
     newLedger: "new ledger",
     walkthrough: "The full walkthrough, and what Hisseki does not prove",
     example: "Example",
-    videoCaption: "Sketch, progress, final work",
+    videoCaption: "Waranja’s own timelapse of “Calleroza”, from the first lines to the finished piece. Shown with permission.",
   },
   preview: {
     title: "Anyone can check it. No account, no wallet.",
@@ -264,6 +266,7 @@ const es: LandingCopy = {
     protocol: "Protocolo / SDK",
     verify: "Verificar obra",
     start: "Empezar con Passkey",
+    studio: "Mis obras",
     menu: "Menú",
     languageLabel: "Idioma",
   },
@@ -312,7 +315,7 @@ const es: LandingCopy = {
     newLedger: "nuevo ledger",
     walkthrough: "El recorrido completo, y lo que Hisseki no prueba (en inglés)",
     example: "Ejemplo",
-    videoCaption: "Boceto, avance, obra final",
+    videoCaption: "El timelapse real de Waranja para «Calleroza», del primer trazo a la obra terminada. Publicado con su permiso.",
   },
   preview: {
     title: "Cualquiera puede comprobarlo. Sin cuenta, sin wallet.",
