@@ -48,7 +48,23 @@ The script runs `stellar contract build` and `stellar contract deploy --network 
 
 ## Testnet deployment
 
-The all-zero hash check was added after this deployment (it came out of the [Kuyfi deep run](../../audits/kuyfi/deep-2026-12-15/README.md)): it is in the source and the tests, and reaches the chain with the next deploy. The values below describe the contract that is live today.
+Two deployments exist on Stellar Testnet. The site reads the current one. The current build, with the all-zero hash check (it came out of the [Kuyfi deep run](../../audits/kuyfi/deep-2026-12-15/README.md)), was deployed on 2026-12-15 and [scanned again](../../audits/kuyfi/redeploy-2026-12-15/README.md):
+
+| Field | Value |
+| --- | --- |
+| Contract ID | `CD5HRTAU74RL4LOAM7IFC5V3ULPZRQDV7WG73PQWEHDE7KP6CU34DGQW` |
+| Admin | `GBUJEX7PEDSLR6ZM6BPA2IF4FFDY2W2OYPVA3IHQXVE4OUZO3XIDKGJZ` |
+| WASM hash | `76dc6fb0d108a1c168348086de5e9076dfc92ee69be41d2c327511dca8a3d382` |
+| WASM size | 21581 bytes |
+| Deploy transaction | [`f98be851717545201209dec6f8d337bce3c3d79b1edb1c57beed5f245e17cfe3`](https://stellar.expert/explorer/testnet/tx/f98be851717545201209dec6f8d337bce3c3d79b1edb1c57beed5f245e17cfe3) |
+| WASM upload transaction | [`825bd58c079cbdd3c6df8ba41f83dd9b4b0948fe4f3f19b42ba88f3f9c5753ce`](https://stellar.expert/explorer/testnet/tx/825bd58c079cbdd3c6df8ba41f83dd9b4b0948fe4f3f19b42ba88f3f9c5753ce) |
+| Stellar Expert | https://stellar.expert/explorer/testnet/contract/CD5HRTAU74RL4LOAM7IFC5V3ULPZRQDV7WG73PQWEHDE7KP6CU34DGQW |
+
+Same constructor arguments as below. `get_config` returned this admin, a 1800-second challenge TTL, and a milestone interval of 0.
+
+### Previous deployment
+
+The site read this id until 2026-12-15. Works recorded before then stay here, readable with `verify`; a contract cannot move them to a new id. It runs the build without the all-zero hash check.
 
 Verified live on Stellar Testnet. `get_config` returned this admin, a 1800-second challenge TTL, and a milestone interval of 0.
 

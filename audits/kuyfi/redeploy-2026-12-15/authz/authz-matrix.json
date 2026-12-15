@@ -1,0 +1,213 @@
+{
+  "version": 1,
+  "id": "hisseki-testnet-redeploy",
+  "mode": "simulate-only",
+  "actors": {
+    "A": {
+      "source": "ephemeral"
+    },
+    "S": {
+      "source": "ephemeral"
+    }
+  },
+  "cases": [
+    {
+      "id": "OW-control",
+      "description": "artist opens a work (simulation only, nothing is written)",
+      "call": {
+        "contractId": "CD5HRTAU74RL4LOAM7IFC5V3ULPZRQDV7WG73PQWEHDE7KP6CU34DGQW",
+        "function": "open_work",
+        "args": [
+          {
+            "actor": "A"
+          },
+          {
+            "type": "string",
+            "value": "kuyfi-authz-sim"
+          },
+          {
+            "type": "symbol",
+            "value": "ink"
+          }
+        ]
+      },
+      "authorization": [
+        {
+          "actor": "A",
+          "variant": "valid"
+        }
+      ],
+      "expect": {
+        "outcome": "success"
+      }
+    },
+    {
+      "id": "OW-missing",
+      "description": "no authorization entry",
+      "call": {
+        "contractId": "CD5HRTAU74RL4LOAM7IFC5V3ULPZRQDV7WG73PQWEHDE7KP6CU34DGQW",
+        "function": "open_work",
+        "args": [
+          {
+            "actor": "A"
+          },
+          {
+            "type": "string",
+            "value": "kuyfi-authz-sim"
+          },
+          {
+            "type": "symbol",
+            "value": "ink"
+          }
+        ]
+      },
+      "authorization": [
+        {
+          "actor": "A",
+          "variant": "missing"
+        }
+      ],
+      "expect": {
+        "outcome": "rejection"
+      },
+      "control": "OW-control"
+    },
+    {
+      "id": "OW-badsig",
+      "description": "corrupted signature",
+      "call": {
+        "contractId": "CD5HRTAU74RL4LOAM7IFC5V3ULPZRQDV7WG73PQWEHDE7KP6CU34DGQW",
+        "function": "open_work",
+        "args": [
+          {
+            "actor": "A"
+          },
+          {
+            "type": "string",
+            "value": "kuyfi-authz-sim"
+          },
+          {
+            "type": "symbol",
+            "value": "ink"
+          }
+        ]
+      },
+      "authorization": [
+        {
+          "actor": "A",
+          "variant": "invalid_signature"
+        }
+      ],
+      "expect": {
+        "outcome": "rejection"
+      },
+      "control": "OW-control"
+    },
+    {
+      "id": "OW-foreign",
+      "description": "signature from another key",
+      "call": {
+        "contractId": "CD5HRTAU74RL4LOAM7IFC5V3ULPZRQDV7WG73PQWEHDE7KP6CU34DGQW",
+        "function": "open_work",
+        "args": [
+          {
+            "actor": "A"
+          },
+          {
+            "type": "string",
+            "value": "kuyfi-authz-sim"
+          },
+          {
+            "type": "symbol",
+            "value": "ink"
+          }
+        ]
+      },
+      "authorization": [
+        {
+          "actor": "A",
+          "variant": "foreign_signature"
+        }
+      ],
+      "expect": {
+        "outcome": "rejection"
+      },
+      "control": "OW-control"
+    },
+    {
+      "id": "OW-expired",
+      "description": "expired authorization",
+      "call": {
+        "contractId": "CD5HRTAU74RL4LOAM7IFC5V3ULPZRQDV7WG73PQWEHDE7KP6CU34DGQW",
+        "function": "open_work",
+        "args": [
+          {
+            "actor": "A"
+          },
+          {
+            "type": "string",
+            "value": "kuyfi-authz-sim"
+          },
+          {
+            "type": "symbol",
+            "value": "ink"
+          }
+        ]
+      },
+      "authorization": [
+        {
+          "actor": "A",
+          "variant": "expired"
+        }
+      ],
+      "expect": {
+        "outcome": "rejection"
+      },
+      "control": "OW-control"
+    },
+    {
+      "id": "OW-stranger",
+      "description": "a stranger signs for the artist's address",
+      "call": {
+        "contractId": "CD5HRTAU74RL4LOAM7IFC5V3ULPZRQDV7WG73PQWEHDE7KP6CU34DGQW",
+        "function": "open_work",
+        "args": [
+          {
+            "actor": "A"
+          },
+          {
+            "type": "string",
+            "value": "kuyfi-authz-sim"
+          },
+          {
+            "type": "symbol",
+            "value": "ink"
+          }
+        ]
+      },
+      "authorization": [
+        {
+          "actor": "S",
+          "variant": "valid"
+        }
+      ],
+      "expect": {
+        "outcome": "rejection"
+      },
+      "control": "OW-control"
+    },
+    {
+      "id": "CFG-read",
+      "description": "anyone reads the configuration",
+      "call": {
+        "contractId": "CD5HRTAU74RL4LOAM7IFC5V3ULPZRQDV7WG73PQWEHDE7KP6CU34DGQW",
+        "function": "get_config",
+        "args": []
+      },
+      "authorization": [],
+      "expect": {
+        "outcome": "success"
+      }
+    }
+  ]
+}

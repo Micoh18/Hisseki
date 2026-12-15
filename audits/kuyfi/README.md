@@ -4,7 +4,7 @@
 
 > Kuyfi is automated black-box testing. It is **not** a formal audit or a certification, and zero findings does not prove the absence of vulnerabilities.
 
-Two runs are recorded here: the surface scan below (2026-12-13), and a [deep run](deep-2026-12-15/README.md) (2026-12-15) with real context, on-chain transactions against an audit instance of the same WASM, and the authorization matrix.
+Two runs are recorded here: the surface scan below (2026-12-13), and a [deep run](deep-2026-12-15/README.md) (2026-12-15) with real context, on-chain transactions against an audit instance of the same WASM, and the authorization matrix. A [third folder](redeploy-2026-12-15/README.md) covers the contract redeployed with the fix that run led to.
 
 ## Surface scan, 2026-12-13
 

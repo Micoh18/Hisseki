@@ -1,0 +1,361 @@
+{
+  "schemaVersion": "1.0.0",
+  "kind": "authz-matrix",
+  "matrixId": "hisseki-testnet-redeploy",
+  "generatedAt": "2026-12-15T15:03:14.599Z",
+  "tool": {
+    "name": "kuyfi",
+    "version": "0.2.0",
+    "commit": "ff51d4a357da4f9a37914a6119b9f860299f5159"
+  },
+  "environment": {
+    "network": "testnet",
+    "rpcUrl": "https://soroban-testnet.stellar.org",
+    "rpcVersion": "30.0.1-6b6ec60c8bde5a93984b6290065d3882d384b25d",
+    "rpcProtocol": 30,
+    "sdkVersion": "14.6.1"
+  },
+  "mode": "simulate-only",
+  "accounts": {
+    "relay": "GDXQPH4LRSHEUGL5O5P3ESHNVCRALZKR3ECTSJQK5TZ5MJYOIS7R3PFM",
+    "actors": {
+      "A": "GCSKEEH26KU6RYLELJ6RPJVPFOYCINSEKHG7WTWHBR2GOTKURBANFKEO",
+      "S": "GBENEAJ2KRJ22GMAEO3QX5F6CEAAPY7IPPWROVPFJEMQ3AZRSUBV4NGF"
+    }
+  },
+  "cases": [
+    {
+      "id": "OW-control",
+      "description": "artist opens a work (simulation only, nothing is written)",
+      "expectation": {
+        "outcome": "success"
+      },
+      "call": {
+        "contractId": "CD5HRTAU74RL4LOAM7IFC5V3ULPZRQDV7WG73PQWEHDE7KP6CU34DGQW",
+        "function": "open_work"
+      },
+      "authModeSent": "enforce",
+      "source": "GDXQPH4LRSHEUGL5O5P3ESHNVCRALZKR3ECTSJQK5TZ5MJYOIS7R3PFM",
+      "entries": [
+        {
+          "actor": "A",
+          "variant": "valid",
+          "supplied": true,
+          "nonce": "2092968604101667368",
+          "expirationLedger": 6264717,
+          "tree": {
+            "function": "open_work",
+            "argCount": 3,
+            "children": []
+          }
+        }
+      ],
+      "observed": {
+        "outcome": "success",
+        "stage": "none",
+        "simulationLedger": 6264667,
+        "minResourceFee": "5799080",
+        "eventTopics": [
+          "fn_call",
+          "open_work",
+          "work_opened",
+          "GCSKEEH26KU6RYLELJ6RPJVPFOYCINSEKHG7WTWHBR2GOTKURBANFKEO/kuyfi-authz-sim",
+          "fn_return",
+          "open_work"
+        ]
+      },
+      "evaluation": {
+        "state": "expected_success",
+        "executed": true,
+        "accepted": true,
+        "reasons": []
+      }
+    },
+    {
+      "id": "OW-missing",
+      "description": "no authorization entry",
+      "expectation": {
+        "outcome": "rejection"
+      },
+      "control": "OW-control",
+      "call": {
+        "contractId": "CD5HRTAU74RL4LOAM7IFC5V3ULPZRQDV7WG73PQWEHDE7KP6CU34DGQW",
+        "function": "open_work"
+      },
+      "authModeSent": "enforce",
+      "source": "GDXQPH4LRSHEUGL5O5P3ESHNVCRALZKR3ECTSJQK5TZ5MJYOIS7R3PFM",
+      "entries": [
+        {
+          "actor": "A",
+          "variant": "missing",
+          "supplied": false
+        }
+      ],
+      "observed": {
+        "outcome": "rejection",
+        "stage": "unclassified",
+        "diagnostic": "HostError: Error(Auth, InvalidAction)",
+        "simulationLedger": 6264667,
+        "eventTopics": [
+          "fn_call",
+          "open_work",
+          "error",
+          "error",
+          "log"
+        ]
+      },
+      "evaluation": {
+        "state": "expected_rejection",
+        "executed": true,
+        "accepted": false,
+        "reasons": [
+          "no stage expected: rejection is not attributed"
+        ]
+      }
+    },
+    {
+      "id": "OW-badsig",
+      "description": "corrupted signature",
+      "expectation": {
+        "outcome": "rejection"
+      },
+      "control": "OW-control",
+      "call": {
+        "contractId": "CD5HRTAU74RL4LOAM7IFC5V3ULPZRQDV7WG73PQWEHDE7KP6CU34DGQW",
+        "function": "open_work"
+      },
+      "authModeSent": "enforce",
+      "source": "GDXQPH4LRSHEUGL5O5P3ESHNVCRALZKR3ECTSJQK5TZ5MJYOIS7R3PFM",
+      "entries": [
+        {
+          "actor": "A",
+          "variant": "invalid_signature",
+          "supplied": true,
+          "nonce": "4360270560848845559",
+          "expirationLedger": 6264717,
+          "tree": {
+            "function": "open_work",
+            "argCount": 3,
+            "children": []
+          }
+        }
+      ],
+      "observed": {
+        "outcome": "rejection",
+        "stage": "unclassified",
+        "diagnostic": "HostError: Error(Auth, InvalidAction)",
+        "simulationLedger": 6264667,
+        "eventTopics": [
+          "fn_call",
+          "open_work",
+          "error",
+          "error",
+          "error",
+          "log"
+        ]
+      },
+      "evaluation": {
+        "state": "expected_rejection",
+        "executed": true,
+        "accepted": false,
+        "reasons": [
+          "no stage expected: rejection is not attributed"
+        ]
+      }
+    },
+    {
+      "id": "OW-foreign",
+      "description": "signature from another key",
+      "expectation": {
+        "outcome": "rejection"
+      },
+      "control": "OW-control",
+      "call": {
+        "contractId": "CD5HRTAU74RL4LOAM7IFC5V3ULPZRQDV7WG73PQWEHDE7KP6CU34DGQW",
+        "function": "open_work"
+      },
+      "authModeSent": "enforce",
+      "source": "GDXQPH4LRSHEUGL5O5P3ESHNVCRALZKR3ECTSJQK5TZ5MJYOIS7R3PFM",
+      "entries": [
+        {
+          "actor": "A",
+          "variant": "foreign_signature",
+          "supplied": true,
+          "nonce": "3384505512074611061",
+          "expirationLedger": 6264717,
+          "tree": {
+            "function": "open_work",
+            "argCount": 3,
+            "children": []
+          }
+        }
+      ],
+      "observed": {
+        "outcome": "rejection",
+        "stage": "unclassified",
+        "diagnostic": "HostError: Error(Auth, InvalidAction)",
+        "simulationLedger": 6264667,
+        "eventTopics": [
+          "fn_call",
+          "open_work",
+          "error",
+          "error",
+          "error",
+          "log"
+        ]
+      },
+      "evaluation": {
+        "state": "expected_rejection",
+        "executed": true,
+        "accepted": false,
+        "reasons": [
+          "no stage expected: rejection is not attributed"
+        ]
+      }
+    },
+    {
+      "id": "OW-expired",
+      "description": "expired authorization",
+      "expectation": {
+        "outcome": "rejection"
+      },
+      "control": "OW-control",
+      "call": {
+        "contractId": "CD5HRTAU74RL4LOAM7IFC5V3ULPZRQDV7WG73PQWEHDE7KP6CU34DGQW",
+        "function": "open_work"
+      },
+      "authModeSent": "enforce",
+      "source": "GDXQPH4LRSHEUGL5O5P3ESHNVCRALZKR3ECTSJQK5TZ5MJYOIS7R3PFM",
+      "entries": [
+        {
+          "actor": "A",
+          "variant": "expired",
+          "supplied": true,
+          "nonce": "1752377193451219755",
+          "expirationLedger": 6264657,
+          "tree": {
+            "function": "open_work",
+            "argCount": 3,
+            "children": []
+          }
+        }
+      ],
+      "observed": {
+        "outcome": "rejection",
+        "stage": "unclassified",
+        "diagnostic": "HostError: Error(Auth, InvalidInput)",
+        "simulationLedger": 6264667,
+        "eventTopics": [
+          "fn_call",
+          "open_work",
+          "error",
+          "error",
+          "log"
+        ]
+      },
+      "evaluation": {
+        "state": "expected_rejection",
+        "executed": true,
+        "accepted": false,
+        "reasons": [
+          "no stage expected: rejection is not attributed"
+        ]
+      }
+    },
+    {
+      "id": "OW-stranger",
+      "description": "a stranger signs for the artist's address",
+      "expectation": {
+        "outcome": "rejection"
+      },
+      "control": "OW-control",
+      "call": {
+        "contractId": "CD5HRTAU74RL4LOAM7IFC5V3ULPZRQDV7WG73PQWEHDE7KP6CU34DGQW",
+        "function": "open_work"
+      },
+      "authModeSent": "enforce",
+      "source": "GDXQPH4LRSHEUGL5O5P3ESHNVCRALZKR3ECTSJQK5TZ5MJYOIS7R3PFM",
+      "entries": [
+        {
+          "actor": "S",
+          "variant": "valid",
+          "supplied": true,
+          "nonce": "1900569852698787791",
+          "expirationLedger": 6264717,
+          "tree": {
+            "function": "open_work",
+            "argCount": 3,
+            "children": []
+          }
+        }
+      ],
+      "observed": {
+        "outcome": "rejection",
+        "stage": "unclassified",
+        "diagnostic": "HostError: Error(Auth, InvalidAction)",
+        "simulationLedger": 6264667,
+        "eventTopics": [
+          "fn_call",
+          "open_work",
+          "error",
+          "error",
+          "log"
+        ]
+      },
+      "evaluation": {
+        "state": "expected_rejection",
+        "executed": true,
+        "accepted": false,
+        "reasons": [
+          "no stage expected: rejection is not attributed"
+        ]
+      }
+    },
+    {
+      "id": "CFG-read",
+      "description": "anyone reads the configuration",
+      "expectation": {
+        "outcome": "success"
+      },
+      "call": {
+        "contractId": "CD5HRTAU74RL4LOAM7IFC5V3ULPZRQDV7WG73PQWEHDE7KP6CU34DGQW",
+        "function": "get_config"
+      },
+      "authModeSent": "enforce",
+      "source": "GDXQPH4LRSHEUGL5O5P3ESHNVCRALZKR3ECTSJQK5TZ5MJYOIS7R3PFM",
+      "entries": [],
+      "observed": {
+        "outcome": "success",
+        "stage": "none",
+        "simulationLedger": 6264668,
+        "minResourceFee": "6811",
+        "eventTopics": [
+          "fn_call",
+          "get_config",
+          "fn_return",
+          "get_config"
+        ]
+      },
+      "evaluation": {
+        "state": "expected_success",
+        "executed": true,
+        "accepted": true,
+        "reasons": []
+      }
+    }
+  ],
+  "summary": {
+    "total": 7,
+    "executed": 7,
+    "accepted": 2,
+    "byState": {
+      "expected_success": 2,
+      "expected_rejection": 5
+    },
+    "note": "Evidence type per case: simulation under explicit enforcing mode unless onChain is present. A simulation discards its effects and never proves a state change."
+  },
+  "matrix": {
+    "file": "authz-matrix.json",
+    "sha256": "e8e193a26ee1d03707584b7055d120e3282257ac8dcbd6ca8cbe5f4b5ae0bd7a"
+  }
+}
