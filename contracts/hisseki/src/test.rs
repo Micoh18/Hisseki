@@ -575,7 +575,7 @@ fn input_bounds_and_ttl_bounds_are_enforced() {
 
     let challenge = api.issue_challenge(&work_id, &artist);
     let mut eight = Vec::new(&env);
-    for i in 0..8u8 {
+    for i in 1..=8u8 {
         eight.push_back(hash(&env, i));
     }
     let label_ok = s(&env, &"c".repeat(64));
@@ -604,6 +604,27 @@ fn input_bounds_and_ttl_bounds_are_enforced() {
     );
     assert_eq!(long_label, Err(Ok(HissekiError::InvalidInput)));
 
+    // An all-zero hash is a placeholder, not evidence: rejected on record and
+    // on seal, and the live challenge is not consumed.
+    let mut with_zero = hashes(&env, 1);
+    with_zero.push_back(hash(&env, 0));
+    let zero_evidence =
+        api.try_record_milestone(&work_id, &next.challenge_id, &with_zero, &s(&env, "zero"));
+    assert_eq!(zero_evidence, Err(Ok(HissekiError::InvalidInput)));
+    let zero_export = api.try_seal_work(&work_id, &next.challenge_id, &hash(&env, 0), &None);
+    assert_eq!(zero_export, Err(Ok(HissekiError::InvalidInput)));
+    let zero_timelapse = api.try_seal_work(
+        &work_id,
+        &next.challenge_id,
+        &hash(&env, 1),
+        &Some(hash(&env, 0)),
+    );
+    assert_eq!(zero_timelapse, Err(Ok(HissekiError::InvalidInput)));
+    assert_eq!(
+        api.verify(&work_id).work.active_challenge_id,
+        Some(next.challenge_id)
+    );
+
     let low = api.try_set_challenge_ttl(&59);
     assert_eq!(low, Err(Ok(HissekiError::InvalidInput)));
     let high = api.try_set_challenge_ttl(&7_201);
@@ -629,7 +650,7 @@ fn milestone_cap_is_64() {
         let milestone = api.record_milestone(
             &work_id,
             &challenge.challenge_id,
-            &hashes(&env, (i % 250) as u8),
+            &hashes(&env, (i % 250) as u8 + 1),
             &s(&env, "step"),
         );
         assert_eq!(milestone.index, i);

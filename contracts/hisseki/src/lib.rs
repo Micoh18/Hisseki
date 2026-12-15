@@ -493,6 +493,10 @@ impl HissekiContract {
         timelapse_hash: Option<BytesN<32>>,
     ) -> Result<SealRecord, HissekiError> {
         validate_canonical_work_id(&work_id)?;
+        validate_hash(&final_export_hash)?;
+        if let Some(hash) = &timelapse_hash {
+            validate_hash(hash)?;
+        }
         let mut work = load_work(&env, &work_id)?;
         work.artist.require_auth();
         if work.status != WorkStatus::InProcess {
@@ -744,6 +748,17 @@ fn validate_label(label: &String) -> Result<(), HissekiError> {
 fn validate_evidence(hashes: &Vec<BytesN<32>>) -> Result<(), HissekiError> {
     let len = hashes.len();
     if !(MIN_EVIDENCE_HASHES..=MAX_EVIDENCE_HASHES).contains(&len) {
+        return Err(HissekiError::InvalidInput);
+    }
+    for hash in hashes.iter() {
+        validate_hash(&hash)?;
+    }
+    Ok(())
+}
+
+/// An all-zero value is a placeholder, never the SHA-256 of real evidence.
+fn validate_hash(hash: &BytesN<32>) -> Result<(), HissekiError> {
+    if hash.to_array() == [0u8; 32] {
         return Err(HissekiError::InvalidInput);
     }
     Ok(())

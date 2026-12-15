@@ -48,6 +48,8 @@ The script runs `stellar contract build` and `stellar contract deploy --network 
 
 ## Testnet deployment
 
+The all-zero hash check was added after this deployment (it came out of the [Kuyfi deep run](../../audits/kuyfi/deep-2026-12-15/README.md)): it is in the source and the tests, and reaches the chain with the next deploy. The values below describe the contract that is live today.
+
 Verified live on Stellar Testnet. `get_config` returned this admin, a 1800-second challenge TTL, and a milestone interval of 0.
 
 | Field | Value |
@@ -69,8 +71,8 @@ Constructor arguments: `--admin GBUJEX7PEDSLR6ZM6BPA2IF4FFDY2W2OYPVA3IHQXVE4OUZO
 | `__constructor(admin, challenge_ttl_secs, min_milestone_interval_secs)` | deploy only | Sets admin, challenge TTL, milestone interval, and counters. Cannot be called again. Interval must be `0..=604800`. `0` disables the gap. |
 | `open_work(artist, work_id, medium)` | `artist` | Opens an `InProcess` work. `work_id` is a local slug (1..=64 bytes, no `/`). The stored id is `artist/slug`. Empty `medium` is rejected. |
 | `issue_challenge(work_id, caller)` | artist **or** admin | Mints one `HK-XXXX` challenge for the canonical id. Replaces any live challenge. Single-use, expires after the TTL. Still allowed after 64 milestones, so a full work can obtain the closing challenge. |
-| `record_milestone(work_id, challenge_id, evidence_hashes, label)` | artist | Consumes the active challenge and appends an immutable milestone (max 64). A 65th record returns `InvalidInput` and does not consume the challenge. When a previous milestone exists and the interval is non-zero, the ledger timestamp must be at least `previous.timestamp + min_milestone_interval_secs`. Otherwise `MilestoneTooSoon`. The challenge is not consumed on that error. |
-| `seal_work(work_id, challenge_id, final_export_hash, timelapse_hash)` | artist | Seals the work with the live challenge. Requires at least one milestone. Consumes that challenge and stores its id, code, salt, issued ledger, and issued timestamp on the persistent work and on `SealRecord`. Extends TTL on the work and every milestone. |
+| `record_milestone(work_id, challenge_id, evidence_hashes, label)` | artist | Consumes the active challenge and appends an immutable milestone (max 64). Takes 1 to 8 evidence hashes; an all-zero hash returns `InvalidInput`. A 65th record returns `InvalidInput` and does not consume the challenge. When a previous milestone exists and the interval is non-zero, the ledger timestamp must be at least `previous.timestamp + min_milestone_interval_secs`. Otherwise `MilestoneTooSoon`. The challenge is not consumed on that error. |
+| `seal_work(work_id, challenge_id, final_export_hash, timelapse_hash)` | artist | Seals the work with the live challenge. Requires at least one milestone. An all-zero `final_export_hash` or `timelapse_hash` returns `InvalidInput` and leaves the challenge live. Consumes that challenge and stores its id, code, salt, issued ledger, and issued timestamp on the persistent work and on `SealRecord`. Extends TTL on the work and every milestone. |
 | `verify(work_id)` | none | Returns the work, every milestone, the seal if present (including the closing challenge), span, and count. `work_id` is the canonical `artist/slug`. |
 | `get_config()` | none | Returns `Config { admin, challenge_ttl_secs, min_milestone_interval_secs }`. |
 | `extend_work_ttl(work_id)` | none | Refreshes persistent TTL for the work, its milestones, and the instance. |
