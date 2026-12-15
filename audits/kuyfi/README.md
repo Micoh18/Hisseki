@@ -4,11 +4,14 @@
 
 > Kuyfi is automated black-box testing. It is **not** a formal audit or a certification, and zero findings does not prove the absence of vulnerabilities.
 
-## Run
+Two runs are recorded here: the surface scan below (2026-12-13), and a [deep run](deep-2026-12-15/README.md) (2026-12-15) with real context, on-chain transactions against an audit instance of the same WASM, and the authorization matrix.
+
+## Surface scan, 2026-12-13
 
 | | |
 | --- | --- |
 | Contract | `CDRTWLTRSNLIOWHD6CG4HMTFS2JXJ7GW4BZETJ6TLFDNYGC4API5PUHA` (testnet) |
+| WASM | hash `13e2936d1426eed61cc67de457efa6b41b92ab54c30e5ae079091c7b65dbecb4`, 21288 bytes: the size in the report's `target.bytecodeSize` and the hash in the [contract README](../../contracts/hisseki/README.md), both read back from the chain |
 | Date | 2026-12-13 (report `kyf-20261213T162004Z-1755c656`) |
 | Tool | Kuyfi 0.2.0, built from the `v0.2.0` tag |
 | Mode | `simulate-only`: every vector is simulated, nothing is broadcast, so the live contract that the site reads gets no test data |
@@ -30,10 +33,11 @@ kuyfi CDRTWLTRSNLIOWHD6CG4HMTFS2JXJ7GW4BZETJ6TLFDNYGC4API5PUHA \
 
 All 50 vectors that ran were classified `SECURE`: the contract or the host rejected the input the way it should, or the input was harmless (Kuyfi's taxonomy, based on each call's diagnostic events).
 
-Two coverage notes from the report:
+Three coverage notes from the report:
 
 - `get_config` takes no parameters, so Kuyfi generates no vectors for it. It is a read-only getter.
 - One `open_work` vector (`OVERSIZE_SYMBOL`) is listed as an operational error: Kuyfi could not encode a 64-byte `Symbol` (the limit is 32), so that call was never built or sent. It is a limit of the test input, not a contract response.
+- Simulation records the authorization a call needs instead of enforcing it, so this run does not exercise `require_auth`. The two `set_min_milestone_interval` vectors (`0` and `1`) show as `accepted` for that reason: the values are valid, and a real transaction would still need the admin's signature. The unauthorized-address vectors on `open_work` and `issue_challenge` were rejected by input validation (`Contract#7`, `InvalidInput`) before reaching an authorization check. Access control is exercised by the [deep run](deep-2026-12-15/README.md), not by this scan.
 
 ## Files
 

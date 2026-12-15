@@ -1,0 +1,19 @@
+{
+  "version": 1,
+  "target": "CACCEZBNZD5Y53427OCTLK345X23IWKEES3FNORPXI6TZ47TM3GIXTIG",
+  "context": {
+    "roles": {},
+    "knownValues": {}
+  },
+  "limits": {
+    "mode": "broadcast",
+    "functions": [
+      "set_challenge_ttl",
+      "set_min_milestone_interval",
+      "__constructor"
+    ]
+  },
+  "authorizationRecord": "Hisseki contract owner asked for this campaign on 2026-12-15, against a dedicated audit instance of the deployed WASM (not the instance the site reads).",
+  "seed": 2026,
+  "timeout": 1200
+}

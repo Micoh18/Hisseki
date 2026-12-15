@@ -1,0 +1,1630 @@
+{
+  "schemaVersion": "1.0.0",
+  "kind": "authz-matrix",
+  "matrixId": "hisseki-audit-instance",
+  "generatedAt": "2026-12-15T13:25:20.680Z",
+  "tool": {
+    "name": "kuyfi",
+    "version": "0.2.0",
+    "commit": "ff51d4a357da4f9a37914a6119b9f860299f5159"
+  },
+  "environment": {
+    "network": "testnet",
+    "rpcUrl": "https://soroban-testnet.stellar.org",
+    "rpcVersion": "30.0.1-6b6ec60c8bde5a93984b6290065d3882d384b25d",
+    "rpcProtocol": 30,
+    "sdkVersion": "14.6.1"
+  },
+  "mode": "broadcast",
+  "authorizationRecord": "Hisseki contract owner asked for this matrix on 2026-12-15, against a dedicated audit instance of the deployed WASM (not the instance the site reads).",
+  "accounts": {
+    "relay": "GCFXCJ3RSMOJXPBHZHIAUQYBHTG7BB2UBLAAARIGAXA6STN2BQO2LUUQ",
+    "actors": {
+      "ADM": "GA2R2BWMP6F3FSN5V3GXNMVNQ3DJXJ2BXTTPMNTNXVXUTPPU43OIZBRK",
+      "ART": "GCYPMIKLW52TYZRFJLDIJQAECVDAM25XDWPPTD74KNUFZOUXXJ7MOMEK",
+      "KUY": "GBLYZX2F75KXJDNKKPYP7HJ7DCDJV4QGHURZ7VSX7HTXIOYANR4KZGPO",
+      "S": "GB4JLUVRE4A5EJTIQOJ6ICJF5TZPS7HBT76KHWD7CYVVBRS3V44F4PAN"
+    }
+  },
+  "cases": [
+    {
+      "id": "TTL-ok",
+      "description": "admin sets the challenge TTL (on-chain)",
+      "expectation": {
+        "outcome": "success",
+        "evidence": "on-chain"
+      },
+      "call": {
+        "contractId": "CACCEZBNZD5Y53427OCTLK345X23IWKEES3FNORPXI6TZ47TM3GIXTIG",
+        "function": "set_challenge_ttl"
+      },
+      "authModeSent": "enforce",
+      "source": "GCFXCJ3RSMOJXPBHZHIAUQYBHTG7BB2UBLAAARIGAXA6STN2BQO2LUUQ",
+      "entries": [
+        {
+          "actor": "ADM",
+          "variant": "valid",
+          "supplied": true,
+          "nonce": "1683839551262589184",
+          "expirationLedger": 6263529,
+          "tree": {
+            "function": "set_challenge_ttl",
+            "argCount": 1,
+            "children": []
+          }
+        }
+      ],
+      "observed": {
+        "outcome": "success",
+        "stage": "none",
+        "simulationLedger": 6263479,
+        "minResourceFee": "12638",
+        "eventTopics": [
+          "fn_call",
+          "set_challenge_ttl",
+          "fn_return",
+          "set_challenge_ttl"
+        ],
+        "onChain": {
+          "hash": "71181d2cc59b66a37c19178f1e89fecc2ee5fb5fc3514bedb1b3183d2adc6249",
+          "ledger": 6263480,
+          "status": "SUCCESS",
+          "stateBefore": {
+            "admin": "GA2R2BWMP6F3FSN5V3GXNMVNQ3DJXJ2BXTTPMNTNXVXUTPPU43OIZBRK",
+            "challenge_ttl_secs": "1800",
+            "min_milestone_interval_secs": "0"
+          },
+          "stateAfter": {
+            "admin": "GA2R2BWMP6F3FSN5V3GXNMVNQ3DJXJ2BXTTPMNTNXVXUTPPU43OIZBRK",
+            "challenge_ttl_secs": "1800",
+            "min_milestone_interval_secs": "0"
+          }
+        }
+      },
+      "evaluation": {
+        "state": "expected_success",
+        "executed": true,
+        "accepted": true,
+        "reasons": []
+      }
+    },
+    {
+      "id": "TTL-missing",
+      "description": "no authorization entry",
+      "expectation": {
+        "outcome": "rejection"
+      },
+      "control": "TTL-ok",
+      "call": {
+        "contractId": "CACCEZBNZD5Y53427OCTLK345X23IWKEES3FNORPXI6TZ47TM3GIXTIG",
+        "function": "set_challenge_ttl"
+      },
+      "authModeSent": "enforce",
+      "source": "GCFXCJ3RSMOJXPBHZHIAUQYBHTG7BB2UBLAAARIGAXA6STN2BQO2LUUQ",
+      "entries": [
+        {
+          "actor": "ADM",
+          "variant": "missing",
+          "supplied": false
+        }
+      ],
+      "observed": {
+        "outcome": "rejection",
+        "stage": "unclassified",
+        "diagnostic": "HostError: Error(Auth, InvalidAction)",
+        "simulationLedger": 6263481,
+        "eventTopics": [
+          "fn_call",
+          "set_challenge_ttl",
+          "error",
+          "error",
+          "log"
+        ]
+      },
+      "evaluation": {
+        "state": "expected_rejection",
+        "executed": true,
+        "accepted": false,
+        "reasons": [
+          "no stage expected: rejection is not attributed"
+        ]
+      }
+    },
+    {
+      "id": "TTL-badsig",
+      "description": "corrupted signature",
+      "expectation": {
+        "outcome": "rejection"
+      },
+      "control": "TTL-ok",
+      "call": {
+        "contractId": "CACCEZBNZD5Y53427OCTLK345X23IWKEES3FNORPXI6TZ47TM3GIXTIG",
+        "function": "set_challenge_ttl"
+      },
+      "authModeSent": "enforce",
+      "source": "GCFXCJ3RSMOJXPBHZHIAUQYBHTG7BB2UBLAAARIGAXA6STN2BQO2LUUQ",
+      "entries": [
+        {
+          "actor": "ADM",
+          "variant": "invalid_signature",
+          "supplied": true,
+          "nonce": "796354093899022732",
+          "expirationLedger": 6263531,
+          "tree": {
+            "function": "set_challenge_ttl",
+            "argCount": 1,
+            "children": []
+          }
+        }
+      ],
+      "observed": {
+        "outcome": "rejection",
+        "stage": "unclassified",
+        "diagnostic": "HostError: Error(Auth, InvalidAction)",
+        "simulationLedger": 6263481,
+        "eventTopics": [
+          "fn_call",
+          "set_challenge_ttl",
+          "error",
+          "error",
+          "error",
+          "log"
+        ]
+      },
+      "evaluation": {
+        "state": "expected_rejection",
+        "executed": true,
+        "accepted": false,
+        "reasons": [
+          "no stage expected: rejection is not attributed"
+        ]
+      }
+    },
+    {
+      "id": "TTL-foreign",
+      "description": "signature from another key",
+      "expectation": {
+        "outcome": "rejection"
+      },
+      "control": "TTL-ok",
+      "call": {
+        "contractId": "CACCEZBNZD5Y53427OCTLK345X23IWKEES3FNORPXI6TZ47TM3GIXTIG",
+        "function": "set_challenge_ttl"
+      },
+      "authModeSent": "enforce",
+      "source": "GCFXCJ3RSMOJXPBHZHIAUQYBHTG7BB2UBLAAARIGAXA6STN2BQO2LUUQ",
+      "entries": [
+        {
+          "actor": "ADM",
+          "variant": "foreign_signature",
+          "supplied": true,
+          "nonce": "2160357974427835261",
+          "expirationLedger": 6263531,
+          "tree": {
+            "function": "set_challenge_ttl",
+            "argCount": 1,
+            "children": []
+          }
+        }
+      ],
+      "observed": {
+        "outcome": "rejection",
+        "stage": "unclassified",
+        "diagnostic": "HostError: Error(Auth, InvalidAction)",
+        "simulationLedger": 6263481,
+        "eventTopics": [
+          "fn_call",
+          "set_challenge_ttl",
+          "error",
+          "error",
+          "error",
+          "log"
+        ]
+      },
+      "evaluation": {
+        "state": "expected_rejection",
+        "executed": true,
+        "accepted": false,
+        "reasons": [
+          "no stage expected: rejection is not attributed"
+        ]
+      }
+    },
+    {
+      "id": "TTL-expired",
+      "description": "expired authorization",
+      "expectation": {
+        "outcome": "rejection"
+      },
+      "control": "TTL-ok",
+      "call": {
+        "contractId": "CACCEZBNZD5Y53427OCTLK345X23IWKEES3FNORPXI6TZ47TM3GIXTIG",
+        "function": "set_challenge_ttl"
+      },
+      "authModeSent": "enforce",
+      "source": "GCFXCJ3RSMOJXPBHZHIAUQYBHTG7BB2UBLAAARIGAXA6STN2BQO2LUUQ",
+      "entries": [
+        {
+          "actor": "ADM",
+          "variant": "expired",
+          "supplied": true,
+          "nonce": "2485188254501489707",
+          "expirationLedger": 6263471,
+          "tree": {
+            "function": "set_challenge_ttl",
+            "argCount": 1,
+            "children": []
+          }
+        }
+      ],
+      "observed": {
+        "outcome": "rejection",
+        "stage": "unclassified",
+        "diagnostic": "HostError: Error(Auth, InvalidInput)",
+        "simulationLedger": 6263481,
+        "eventTopics": [
+          "fn_call",
+          "set_challenge_ttl",
+          "error",
+          "error",
+          "log"
+        ]
+      },
+      "evaluation": {
+        "state": "expected_rejection",
+        "executed": true,
+        "accepted": false,
+        "reasons": [
+          "no stage expected: rejection is not attributed"
+        ]
+      }
+    },
+    {
+      "id": "TTL-stranger",
+      "description": "a stranger signs, the admin does not",
+      "expectation": {
+        "outcome": "rejection"
+      },
+      "control": "TTL-ok",
+      "call": {
+        "contractId": "CACCEZBNZD5Y53427OCTLK345X23IWKEES3FNORPXI6TZ47TM3GIXTIG",
+        "function": "set_challenge_ttl"
+      },
+      "authModeSent": "enforce",
+      "source": "GCFXCJ3RSMOJXPBHZHIAUQYBHTG7BB2UBLAAARIGAXA6STN2BQO2LUUQ",
+      "entries": [
+        {
+          "actor": "S",
+          "variant": "valid",
+          "supplied": true,
+          "nonce": "3364451990534964839",
+          "expirationLedger": 6263531,
+          "tree": {
+            "function": "set_challenge_ttl",
+            "argCount": 1,
+            "children": []
+          }
+        }
+      ],
+      "observed": {
+        "outcome": "rejection",
+        "stage": "unclassified",
+        "diagnostic": "HostError: Error(Auth, InvalidAction)",
+        "simulationLedger": 6263481,
+        "eventTopics": [
+          "fn_call",
+          "set_challenge_ttl",
+          "error",
+          "error",
+          "log"
+        ]
+      },
+      "evaluation": {
+        "state": "expected_rejection",
+        "executed": true,
+        "accepted": false,
+        "reasons": [
+          "no stage expected: rejection is not attributed"
+        ]
+      }
+    },
+    {
+      "id": "TTL-bounds",
+      "description": "admin, value below the minimum (InvalidInput = #7)",
+      "expectation": {
+        "outcome": "rejection",
+        "stage": "contract_error",
+        "contractErrorCode": 7
+      },
+      "control": "TTL-ok",
+      "call": {
+        "contractId": "CACCEZBNZD5Y53427OCTLK345X23IWKEES3FNORPXI6TZ47TM3GIXTIG",
+        "function": "set_challenge_ttl"
+      },
+      "authModeSent": "enforce",
+      "source": "GCFXCJ3RSMOJXPBHZHIAUQYBHTG7BB2UBLAAARIGAXA6STN2BQO2LUUQ",
+      "entries": [
+        {
+          "actor": "ADM",
+          "variant": "valid",
+          "supplied": true,
+          "nonce": "1145754592196109145",
+          "expirationLedger": 6263531,
+          "tree": {
+            "function": "set_challenge_ttl",
+            "argCount": 1,
+            "children": []
+          }
+        }
+      ],
+      "observed": {
+        "outcome": "rejection",
+        "stage": "contract_error",
+        "contractErrorCode": 7,
+        "diagnostic": "HostError: Error(Contract, #7)",
+        "simulationLedger": 6263482,
+        "eventTopics": [
+          "fn_call",
+          "set_challenge_ttl",
+          "error"
+        ]
+      },
+      "evaluation": {
+        "state": "expected_rejection",
+        "executed": true,
+        "accepted": true,
+        "reasons": []
+      }
+    },
+    {
+      "id": "INT-ok",
+      "description": "admin sets the milestone interval (on-chain)",
+      "expectation": {
+        "outcome": "success",
+        "evidence": "on-chain"
+      },
+      "call": {
+        "contractId": "CACCEZBNZD5Y53427OCTLK345X23IWKEES3FNORPXI6TZ47TM3GIXTIG",
+        "function": "set_min_milestone_interval"
+      },
+      "authModeSent": "enforce",
+      "source": "GCFXCJ3RSMOJXPBHZHIAUQYBHTG7BB2UBLAAARIGAXA6STN2BQO2LUUQ",
+      "entries": [
+        {
+          "actor": "ADM",
+          "variant": "valid",
+          "supplied": true,
+          "nonce": "758305477818919418",
+          "expirationLedger": 6263532,
+          "tree": {
+            "function": "set_min_milestone_interval",
+            "argCount": 1,
+            "children": []
+          }
+        }
+      ],
+      "observed": {
+        "outcome": "success",
+        "stage": "none",
+        "simulationLedger": 6263482,
+        "minResourceFee": "12674",
+        "eventTopics": [
+          "fn_call",
+          "set_min_milestone_interval",
+          "fn_return",
+          "set_min_milestone_interval"
+        ],
+        "onChain": {
+          "hash": "d49bd6a410163bf8fb893d801910bf85eb926f39eb49da650da05c7c56685801",
+          "ledger": 6263483,
+          "status": "SUCCESS",
+          "stateBefore": {
+            "admin": "GA2R2BWMP6F3FSN5V3GXNMVNQ3DJXJ2BXTTPMNTNXVXUTPPU43OIZBRK",
+            "challenge_ttl_secs": "1800",
+            "min_milestone_interval_secs": "0"
+          },
+          "stateAfter": {
+            "admin": "GA2R2BWMP6F3FSN5V3GXNMVNQ3DJXJ2BXTTPMNTNXVXUTPPU43OIZBRK",
+            "challenge_ttl_secs": "1800",
+            "min_milestone_interval_secs": "0"
+          }
+        }
+      },
+      "evaluation": {
+        "state": "expected_success",
+        "executed": true,
+        "accepted": true,
+        "reasons": []
+      }
+    },
+    {
+      "id": "INT-missing",
+      "description": "no authorization entry",
+      "expectation": {
+        "outcome": "rejection"
+      },
+      "control": "INT-ok",
+      "call": {
+        "contractId": "CACCEZBNZD5Y53427OCTLK345X23IWKEES3FNORPXI6TZ47TM3GIXTIG",
+        "function": "set_min_milestone_interval"
+      },
+      "authModeSent": "enforce",
+      "source": "GCFXCJ3RSMOJXPBHZHIAUQYBHTG7BB2UBLAAARIGAXA6STN2BQO2LUUQ",
+      "entries": [
+        {
+          "actor": "ADM",
+          "variant": "missing",
+          "supplied": false
+        }
+      ],
+      "observed": {
+        "outcome": "rejection",
+        "stage": "unclassified",
+        "diagnostic": "HostError: Error(Auth, InvalidAction)",
+        "simulationLedger": 6263484,
+        "eventTopics": [
+          "fn_call",
+          "set_min_milestone_interval",
+          "error",
+          "error",
+          "log"
+        ]
+      },
+      "evaluation": {
+        "state": "expected_rejection",
+        "executed": true,
+        "accepted": false,
+        "reasons": [
+          "no stage expected: rejection is not attributed"
+        ]
+      }
+    },
+    {
+      "id": "INT-badsig",
+      "description": "corrupted signature",
+      "expectation": {
+        "outcome": "rejection"
+      },
+      "control": "INT-ok",
+      "call": {
+        "contractId": "CACCEZBNZD5Y53427OCTLK345X23IWKEES3FNORPXI6TZ47TM3GIXTIG",
+        "function": "set_min_milestone_interval"
+      },
+      "authModeSent": "enforce",
+      "source": "GCFXCJ3RSMOJXPBHZHIAUQYBHTG7BB2UBLAAARIGAXA6STN2BQO2LUUQ",
+      "entries": [
+        {
+          "actor": "ADM",
+          "variant": "invalid_signature",
+          "supplied": true,
+          "nonce": "3799718393823467578",
+          "expirationLedger": 6263534,
+          "tree": {
+            "function": "set_min_milestone_interval",
+            "argCount": 1,
+            "children": []
+          }
+        }
+      ],
+      "observed": {
+        "outcome": "rejection",
+        "stage": "unclassified",
+        "diagnostic": "HostError: Error(Auth, InvalidAction)",
+        "simulationLedger": 6263484,
+        "eventTopics": [
+          "fn_call",
+          "set_min_milestone_interval",
+          "error",
+          "error",
+          "error",
+          "log"
+        ]
+      },
+      "evaluation": {
+        "state": "expected_rejection",
+        "executed": true,
+        "accepted": false,
+        "reasons": [
+          "no stage expected: rejection is not attributed"
+        ]
+      }
+    },
+    {
+      "id": "INT-foreign",
+      "description": "signature from another key",
+      "expectation": {
+        "outcome": "rejection"
+      },
+      "control": "INT-ok",
+      "call": {
+        "contractId": "CACCEZBNZD5Y53427OCTLK345X23IWKEES3FNORPXI6TZ47TM3GIXTIG",
+        "function": "set_min_milestone_interval"
+      },
+      "authModeSent": "enforce",
+      "source": "GCFXCJ3RSMOJXPBHZHIAUQYBHTG7BB2UBLAAARIGAXA6STN2BQO2LUUQ",
+      "entries": [
+        {
+          "actor": "ADM",
+          "variant": "foreign_signature",
+          "supplied": true,
+          "nonce": "3270654793915427857",
+          "expirationLedger": 6263534,
+          "tree": {
+            "function": "set_min_milestone_interval",
+            "argCount": 1,
+            "children": []
+          }
+        }
+      ],
+      "observed": {
+        "outcome": "rejection",
+        "stage": "unclassified",
+        "diagnostic": "HostError: Error(Auth, InvalidAction)",
+        "simulationLedger": 6263484,
+        "eventTopics": [
+          "fn_call",
+          "set_min_milestone_interval",
+          "error",
+          "error",
+          "error",
+          "log"
+        ]
+      },
+      "evaluation": {
+        "state": "expected_rejection",
+        "executed": true,
+        "accepted": false,
+        "reasons": [
+          "no stage expected: rejection is not attributed"
+        ]
+      }
+    },
+    {
+      "id": "INT-expired",
+      "description": "expired authorization",
+      "expectation": {
+        "outcome": "rejection"
+      },
+      "control": "INT-ok",
+      "call": {
+        "contractId": "CACCEZBNZD5Y53427OCTLK345X23IWKEES3FNORPXI6TZ47TM3GIXTIG",
+        "function": "set_min_milestone_interval"
+      },
+      "authModeSent": "enforce",
+      "source": "GCFXCJ3RSMOJXPBHZHIAUQYBHTG7BB2UBLAAARIGAXA6STN2BQO2LUUQ",
+      "entries": [
+        {
+          "actor": "ADM",
+          "variant": "expired",
+          "supplied": true,
+          "nonce": "2660763136285864654",
+          "expirationLedger": 6263474,
+          "tree": {
+            "function": "set_min_milestone_interval",
+            "argCount": 1,
+            "children": []
+          }
+        }
+      ],
+      "observed": {
+        "outcome": "rejection",
+        "stage": "unclassified",
+        "diagnostic": "HostError: Error(Auth, InvalidInput)",
+        "simulationLedger": 6263484,
+        "eventTopics": [
+          "fn_call",
+          "set_min_milestone_interval",
+          "error",
+          "error",
+          "log"
+        ]
+      },
+      "evaluation": {
+        "state": "expected_rejection",
+        "executed": true,
+        "accepted": false,
+        "reasons": [
+          "no stage expected: rejection is not attributed"
+        ]
+      }
+    },
+    {
+      "id": "INT-stranger",
+      "description": "a stranger signs, the admin does not",
+      "expectation": {
+        "outcome": "rejection"
+      },
+      "control": "INT-ok",
+      "call": {
+        "contractId": "CACCEZBNZD5Y53427OCTLK345X23IWKEES3FNORPXI6TZ47TM3GIXTIG",
+        "function": "set_min_milestone_interval"
+      },
+      "authModeSent": "enforce",
+      "source": "GCFXCJ3RSMOJXPBHZHIAUQYBHTG7BB2UBLAAARIGAXA6STN2BQO2LUUQ",
+      "entries": [
+        {
+          "actor": "S",
+          "variant": "valid",
+          "supplied": true,
+          "nonce": "1595835721390459480",
+          "expirationLedger": 6263534,
+          "tree": {
+            "function": "set_min_milestone_interval",
+            "argCount": 1,
+            "children": []
+          }
+        }
+      ],
+      "observed": {
+        "outcome": "rejection",
+        "stage": "unclassified",
+        "diagnostic": "HostError: Error(Auth, InvalidAction)",
+        "simulationLedger": 6263484,
+        "eventTopics": [
+          "fn_call",
+          "set_min_milestone_interval",
+          "error",
+          "error",
+          "log"
+        ]
+      },
+      "evaluation": {
+        "state": "expected_rejection",
+        "executed": true,
+        "accepted": false,
+        "reasons": [
+          "no stage expected: rejection is not attributed"
+        ]
+      }
+    },
+    {
+      "id": "INT-bounds",
+      "description": "admin, value above the maximum (InvalidInput = #7)",
+      "expectation": {
+        "outcome": "rejection",
+        "stage": "contract_error",
+        "contractErrorCode": 7
+      },
+      "control": "INT-ok",
+      "call": {
+        "contractId": "CACCEZBNZD5Y53427OCTLK345X23IWKEES3FNORPXI6TZ47TM3GIXTIG",
+        "function": "set_min_milestone_interval"
+      },
+      "authModeSent": "enforce",
+      "source": "GCFXCJ3RSMOJXPBHZHIAUQYBHTG7BB2UBLAAARIGAXA6STN2BQO2LUUQ",
+      "entries": [
+        {
+          "actor": "ADM",
+          "variant": "valid",
+          "supplied": true,
+          "nonce": "3305676472909419967",
+          "expirationLedger": 6263535,
+          "tree": {
+            "function": "set_min_milestone_interval",
+            "argCount": 1,
+            "children": []
+          }
+        }
+      ],
+      "observed": {
+        "outcome": "rejection",
+        "stage": "contract_error",
+        "contractErrorCode": 7,
+        "diagnostic": "HostError: Error(Contract, #7)",
+        "simulationLedger": 6263485,
+        "eventTopics": [
+          "fn_call",
+          "set_min_milestone_interval",
+          "error"
+        ]
+      },
+      "evaluation": {
+        "state": "expected_rejection",
+        "executed": true,
+        "accepted": true,
+        "reasons": []
+      }
+    },
+    {
+      "id": "OW-control",
+      "description": "artist opens a work (simulation control)",
+      "expectation": {
+        "outcome": "success"
+      },
+      "call": {
+        "contractId": "CACCEZBNZD5Y53427OCTLK345X23IWKEES3FNORPXI6TZ47TM3GIXTIG",
+        "function": "open_work"
+      },
+      "authModeSent": "enforce",
+      "source": "GCFXCJ3RSMOJXPBHZHIAUQYBHTG7BB2UBLAAARIGAXA6STN2BQO2LUUQ",
+      "entries": [
+        {
+          "actor": "ART",
+          "variant": "valid",
+          "supplied": true,
+          "nonce": "3892535877368754750",
+          "expirationLedger": 6263535,
+          "tree": {
+            "function": "open_work",
+            "argCount": 3,
+            "children": []
+          }
+        }
+      ],
+      "observed": {
+        "outcome": "success",
+        "stage": "none",
+        "simulationLedger": 6263485,
+        "minResourceFee": "5645107",
+        "eventTopics": [
+          "fn_call",
+          "open_work",
+          "work_opened",
+          "GCYPMIKLW52TYZRFJLDIJQAECVDAM25XDWPPTD74KNUFZOUXXJ7MOMEK/authz-neg",
+          "fn_return",
+          "open_work"
+        ]
+      },
+      "evaluation": {
+        "state": "expected_success",
+        "executed": true,
+        "accepted": true,
+        "reasons": []
+      }
+    },
+    {
+      "id": "OW-missing",
+      "description": "no authorization entry",
+      "expectation": {
+        "outcome": "rejection"
+      },
+      "control": "OW-control",
+      "call": {
+        "contractId": "CACCEZBNZD5Y53427OCTLK345X23IWKEES3FNORPXI6TZ47TM3GIXTIG",
+        "function": "open_work"
+      },
+      "authModeSent": "enforce",
+      "source": "GCFXCJ3RSMOJXPBHZHIAUQYBHTG7BB2UBLAAARIGAXA6STN2BQO2LUUQ",
+      "entries": [
+        {
+          "actor": "ART",
+          "variant": "missing",
+          "supplied": false
+        }
+      ],
+      "observed": {
+        "outcome": "rejection",
+        "stage": "unclassified",
+        "diagnostic": "HostError: Error(Auth, InvalidAction)",
+        "simulationLedger": 6263485,
+        "eventTopics": [
+          "fn_call",
+          "open_work",
+          "error",
+          "error",
+          "log"
+        ]
+      },
+      "evaluation": {
+        "state": "expected_rejection",
+        "executed": true,
+        "accepted": false,
+        "reasons": [
+          "no stage expected: rejection is not attributed"
+        ]
+      }
+    },
+    {
+      "id": "OW-badsig",
+      "description": "corrupted signature",
+      "expectation": {
+        "outcome": "rejection"
+      },
+      "control": "OW-control",
+      "call": {
+        "contractId": "CACCEZBNZD5Y53427OCTLK345X23IWKEES3FNORPXI6TZ47TM3GIXTIG",
+        "function": "open_work"
+      },
+      "authModeSent": "enforce",
+      "source": "GCFXCJ3RSMOJXPBHZHIAUQYBHTG7BB2UBLAAARIGAXA6STN2BQO2LUUQ",
+      "entries": [
+        {
+          "actor": "ART",
+          "variant": "invalid_signature",
+          "supplied": true,
+          "nonce": "2595262656637013700",
+          "expirationLedger": 6263535,
+          "tree": {
+            "function": "open_work",
+            "argCount": 3,
+            "children": []
+          }
+        }
+      ],
+      "observed": {
+        "outcome": "rejection",
+        "stage": "unclassified",
+        "diagnostic": "HostError: Error(Auth, InvalidAction)",
+        "simulationLedger": 6263485,
+        "eventTopics": [
+          "fn_call",
+          "open_work",
+          "error",
+          "error",
+          "error",
+          "log"
+        ]
+      },
+      "evaluation": {
+        "state": "expected_rejection",
+        "executed": true,
+        "accepted": false,
+        "reasons": [
+          "no stage expected: rejection is not attributed"
+        ]
+      }
+    },
+    {
+      "id": "OW-foreign",
+      "description": "signature from another key",
+      "expectation": {
+        "outcome": "rejection"
+      },
+      "control": "OW-control",
+      "call": {
+        "contractId": "CACCEZBNZD5Y53427OCTLK345X23IWKEES3FNORPXI6TZ47TM3GIXTIG",
+        "function": "open_work"
+      },
+      "authModeSent": "enforce",
+      "source": "GCFXCJ3RSMOJXPBHZHIAUQYBHTG7BB2UBLAAARIGAXA6STN2BQO2LUUQ",
+      "entries": [
+        {
+          "actor": "ART",
+          "variant": "foreign_signature",
+          "supplied": true,
+          "nonce": "841274742474361743",
+          "expirationLedger": 6263535,
+          "tree": {
+            "function": "open_work",
+            "argCount": 3,
+            "children": []
+          }
+        }
+      ],
+      "observed": {
+        "outcome": "rejection",
+        "stage": "unclassified",
+        "diagnostic": "HostError: Error(Auth, InvalidAction)",
+        "simulationLedger": 6263485,
+        "eventTopics": [
+          "fn_call",
+          "open_work",
+          "error",
+          "error",
+          "error",
+          "log"
+        ]
+      },
+      "evaluation": {
+        "state": "expected_rejection",
+        "executed": true,
+        "accepted": false,
+        "reasons": [
+          "no stage expected: rejection is not attributed"
+        ]
+      }
+    },
+    {
+      "id": "OW-expired",
+      "description": "expired authorization",
+      "expectation": {
+        "outcome": "rejection"
+      },
+      "control": "OW-control",
+      "call": {
+        "contractId": "CACCEZBNZD5Y53427OCTLK345X23IWKEES3FNORPXI6TZ47TM3GIXTIG",
+        "function": "open_work"
+      },
+      "authModeSent": "enforce",
+      "source": "GCFXCJ3RSMOJXPBHZHIAUQYBHTG7BB2UBLAAARIGAXA6STN2BQO2LUUQ",
+      "entries": [
+        {
+          "actor": "ART",
+          "variant": "expired",
+          "supplied": true,
+          "nonce": "3587604894112273446",
+          "expirationLedger": 6263475,
+          "tree": {
+            "function": "open_work",
+            "argCount": 3,
+            "children": []
+          }
+        }
+      ],
+      "observed": {
+        "outcome": "rejection",
+        "stage": "unclassified",
+        "diagnostic": "HostError: Error(Auth, InvalidInput)",
+        "simulationLedger": 6263485,
+        "eventTopics": [
+          "fn_call",
+          "open_work",
+          "error",
+          "error",
+          "log"
+        ]
+      },
+      "evaluation": {
+        "state": "expected_rejection",
+        "executed": true,
+        "accepted": false,
+        "reasons": [
+          "no stage expected: rejection is not attributed"
+        ]
+      }
+    },
+    {
+      "id": "OW-stranger",
+      "description": "a stranger signs for the artist's address",
+      "expectation": {
+        "outcome": "rejection"
+      },
+      "control": "OW-control",
+      "call": {
+        "contractId": "CACCEZBNZD5Y53427OCTLK345X23IWKEES3FNORPXI6TZ47TM3GIXTIG",
+        "function": "open_work"
+      },
+      "authModeSent": "enforce",
+      "source": "GCFXCJ3RSMOJXPBHZHIAUQYBHTG7BB2UBLAAARIGAXA6STN2BQO2LUUQ",
+      "entries": [
+        {
+          "actor": "S",
+          "variant": "valid",
+          "supplied": true,
+          "nonce": "368112601103994377",
+          "expirationLedger": 6263535,
+          "tree": {
+            "function": "open_work",
+            "argCount": 3,
+            "children": []
+          }
+        }
+      ],
+      "observed": {
+        "outcome": "rejection",
+        "stage": "unclassified",
+        "diagnostic": "HostError: Error(Auth, InvalidAction)",
+        "simulationLedger": 6263485,
+        "eventTopics": [
+          "fn_call",
+          "open_work",
+          "error",
+          "error",
+          "log"
+        ]
+      },
+      "evaluation": {
+        "state": "expected_rejection",
+        "executed": true,
+        "accepted": false,
+        "reasons": [
+          "no stage expected: rejection is not attributed"
+        ]
+      }
+    },
+    {
+      "id": "OW-ok",
+      "description": "artist opens a work (on-chain)",
+      "expectation": {
+        "outcome": "success",
+        "evidence": "on-chain"
+      },
+      "call": {
+        "contractId": "CACCEZBNZD5Y53427OCTLK345X23IWKEES3FNORPXI6TZ47TM3GIXTIG",
+        "function": "open_work"
+      },
+      "authModeSent": "enforce",
+      "source": "GCFXCJ3RSMOJXPBHZHIAUQYBHTG7BB2UBLAAARIGAXA6STN2BQO2LUUQ",
+      "entries": [
+        {
+          "actor": "ART",
+          "variant": "valid",
+          "supplied": true,
+          "nonce": "606865567017166922",
+          "expirationLedger": 6263535,
+          "tree": {
+            "function": "open_work",
+            "argCount": 3,
+            "children": []
+          }
+        }
+      ],
+      "observed": {
+        "outcome": "success",
+        "stage": "none",
+        "simulationLedger": 6263486,
+        "minResourceFee": "5699239",
+        "eventTopics": [
+          "fn_call",
+          "open_work",
+          "work_opened",
+          "GCYPMIKLW52TYZRFJLDIJQAECVDAM25XDWPPTD74KNUFZOUXXJ7MOMEK/authz-work-2",
+          "fn_return",
+          "open_work"
+        ],
+        "onChain": {
+          "hash": "858034e519ddf626ff374fd1cd4157e6d2672c220a9123685e33d2fdf02e5580",
+          "ledger": 6263487,
+          "status": "SUCCESS",
+          "stateAfter": {
+            "milestone_count": 0,
+            "milestones": [],
+            "seal": [
+              "Unsealed"
+            ],
+            "span_seconds": "0",
+            "work": {
+              "active_challenge_id": null,
+              "artist": "GCYPMIKLW52TYZRFJLDIJQAECVDAM25XDWPPTD74KNUFZOUXXJ7MOMEK",
+              "final_export_hash": null,
+              "medium": "ink",
+              "milestone_count": 0,
+              "opened_at": "1797341088",
+              "opened_ledger": 6263487,
+              "seal_challenge_code": null,
+              "seal_challenge_id": null,
+              "seal_challenge_issued_at": null,
+              "seal_challenge_issued_ledger": null,
+              "seal_challenge_salt": null,
+              "sealed_at": null,
+              "sealed_ledger": null,
+              "span_seconds": null,
+              "status": [
+                "InProcess"
+              ],
+              "timelapse_hash": null,
+              "work_id": "GCYPMIKLW52TYZRFJLDIJQAECVDAM25XDWPPTD74KNUFZOUXXJ7MOMEK/authz-work-2"
+            }
+          }
+        }
+      },
+      "evaluation": {
+        "state": "expected_success",
+        "executed": true,
+        "accepted": true,
+        "reasons": []
+      }
+    },
+    {
+      "id": "IC-ok",
+      "description": "artist issues a challenge on their work (on-chain)",
+      "expectation": {
+        "outcome": "success",
+        "evidence": "on-chain"
+      },
+      "call": {
+        "contractId": "CACCEZBNZD5Y53427OCTLK345X23IWKEES3FNORPXI6TZ47TM3GIXTIG",
+        "function": "issue_challenge"
+      },
+      "authModeSent": "enforce",
+      "source": "GCFXCJ3RSMOJXPBHZHIAUQYBHTG7BB2UBLAAARIGAXA6STN2BQO2LUUQ",
+      "entries": [
+        {
+          "actor": "ART",
+          "variant": "valid",
+          "supplied": true,
+          "nonce": "631598082063345005",
+          "expirationLedger": 6263538,
+          "tree": {
+            "function": "issue_challenge",
+            "argCount": 2,
+            "children": []
+          }
+        }
+      ],
+      "observed": {
+        "outcome": "success",
+        "stage": "none",
+        "simulationLedger": 6263488,
+        "minResourceFee": "75113",
+        "eventTopics": [
+          "fn_call",
+          "issue_challenge",
+          "challenge_issued",
+          "GCYPMIKLW52TYZRFJLDIJQAECVDAM25XDWPPTD74KNUFZOUXXJ7MOMEK/authz-work-2",
+          "fn_return",
+          "issue_challenge"
+        ],
+        "onChain": {
+          "hash": "f8f2a40a38567dcedc343ae6e15c32923dd93bb5553fe32fb040b04a7226a938",
+          "ledger": 6263489,
+          "status": "SUCCESS",
+          "stateBefore": {
+            "milestone_count": 0,
+            "milestones": [],
+            "seal": [
+              "Unsealed"
+            ],
+            "span_seconds": "0",
+            "work": {
+              "active_challenge_id": null,
+              "artist": "GCYPMIKLW52TYZRFJLDIJQAECVDAM25XDWPPTD74KNUFZOUXXJ7MOMEK",
+              "final_export_hash": null,
+              "medium": "ink",
+              "milestone_count": 0,
+              "opened_at": "1797341088",
+              "opened_ledger": 6263487,
+              "seal_challenge_code": null,
+              "seal_challenge_id": null,
+              "seal_challenge_issued_at": null,
+              "seal_challenge_issued_ledger": null,
+              "seal_challenge_salt": null,
+              "sealed_at": null,
+              "sealed_ledger": null,
+              "span_seconds": null,
+              "status": [
+                "InProcess"
+              ],
+              "timelapse_hash": null,
+              "work_id": "GCYPMIKLW52TYZRFJLDIJQAECVDAM25XDWPPTD74KNUFZOUXXJ7MOMEK/authz-work-2"
+            }
+          },
+          "stateAfter": {
+            "milestone_count": 0,
+            "milestones": [],
+            "seal": [
+              "Unsealed"
+            ],
+            "span_seconds": "0",
+            "work": {
+              "active_challenge_id": "8",
+              "artist": "GCYPMIKLW52TYZRFJLDIJQAECVDAM25XDWPPTD74KNUFZOUXXJ7MOMEK",
+              "final_export_hash": null,
+              "medium": "ink",
+              "milestone_count": 0,
+              "opened_at": "1797341088",
+              "opened_ledger": 6263487,
+              "seal_challenge_code": null,
+              "seal_challenge_id": null,
+              "seal_challenge_issued_at": null,
+              "seal_challenge_issued_ledger": null,
+              "seal_challenge_salt": null,
+              "sealed_at": null,
+              "sealed_ledger": null,
+              "span_seconds": null,
+              "status": [
+                "InProcess"
+              ],
+              "timelapse_hash": null,
+              "work_id": "GCYPMIKLW52TYZRFJLDIJQAECVDAM25XDWPPTD74KNUFZOUXXJ7MOMEK/authz-work-2"
+            }
+          }
+        }
+      },
+      "evaluation": {
+        "state": "expected_success",
+        "executed": true,
+        "accepted": true,
+        "reasons": []
+      }
+    },
+    {
+      "id": "IC-admin",
+      "description": "admin (relayer) issues a challenge on the same work",
+      "expectation": {
+        "outcome": "success"
+      },
+      "call": {
+        "contractId": "CACCEZBNZD5Y53427OCTLK345X23IWKEES3FNORPXI6TZ47TM3GIXTIG",
+        "function": "issue_challenge"
+      },
+      "authModeSent": "enforce",
+      "source": "GCFXCJ3RSMOJXPBHZHIAUQYBHTG7BB2UBLAAARIGAXA6STN2BQO2LUUQ",
+      "entries": [
+        {
+          "actor": "ADM",
+          "variant": "valid",
+          "supplied": true,
+          "nonce": "3760869947370389928",
+          "expirationLedger": 6263540,
+          "tree": {
+            "function": "issue_challenge",
+            "argCount": 2,
+            "children": []
+          }
+        }
+      ],
+      "observed": {
+        "outcome": "success",
+        "stage": "none",
+        "simulationLedger": 6263490,
+        "minResourceFee": "22619",
+        "eventTopics": [
+          "fn_call",
+          "issue_challenge",
+          "challenge_issued",
+          "GCYPMIKLW52TYZRFJLDIJQAECVDAM25XDWPPTD74KNUFZOUXXJ7MOMEK/authz-work-2",
+          "fn_return",
+          "issue_challenge"
+        ]
+      },
+      "evaluation": {
+        "state": "expected_success",
+        "executed": true,
+        "accepted": true,
+        "reasons": []
+      }
+    },
+    {
+      "id": "IC-stranger",
+      "description": "a stranger authorizes itself as caller (Unauthorized = #4)",
+      "expectation": {
+        "outcome": "rejection",
+        "stage": "contract_error",
+        "contractErrorCode": 4
+      },
+      "control": "IC-ok",
+      "call": {
+        "contractId": "CACCEZBNZD5Y53427OCTLK345X23IWKEES3FNORPXI6TZ47TM3GIXTIG",
+        "function": "issue_challenge"
+      },
+      "authModeSent": "enforce",
+      "source": "GCFXCJ3RSMOJXPBHZHIAUQYBHTG7BB2UBLAAARIGAXA6STN2BQO2LUUQ",
+      "entries": [
+        {
+          "actor": "S",
+          "variant": "valid",
+          "supplied": true,
+          "nonce": "1110713815015938243",
+          "expirationLedger": 6263540,
+          "tree": {
+            "function": "issue_challenge",
+            "argCount": 2,
+            "children": []
+          }
+        }
+      ],
+      "observed": {
+        "outcome": "rejection",
+        "stage": "contract_error",
+        "contractErrorCode": 4,
+        "diagnostic": "HostError: Error(Contract, #4)",
+        "simulationLedger": 6263490,
+        "eventTopics": [
+          "fn_call",
+          "issue_challenge",
+          "error"
+        ]
+      },
+      "evaluation": {
+        "state": "expected_rejection",
+        "executed": true,
+        "accepted": true,
+        "reasons": []
+      }
+    },
+    {
+      "id": "IC-missing",
+      "description": "no authorization entry",
+      "expectation": {
+        "outcome": "rejection"
+      },
+      "control": "IC-ok",
+      "call": {
+        "contractId": "CACCEZBNZD5Y53427OCTLK345X23IWKEES3FNORPXI6TZ47TM3GIXTIG",
+        "function": "issue_challenge"
+      },
+      "authModeSent": "enforce",
+      "source": "GCFXCJ3RSMOJXPBHZHIAUQYBHTG7BB2UBLAAARIGAXA6STN2BQO2LUUQ",
+      "entries": [
+        {
+          "actor": "ART",
+          "variant": "missing",
+          "supplied": false
+        }
+      ],
+      "observed": {
+        "outcome": "rejection",
+        "stage": "unclassified",
+        "diagnostic": "HostError: Error(Auth, InvalidAction)",
+        "simulationLedger": 6263490,
+        "eventTopics": [
+          "fn_call",
+          "issue_challenge",
+          "error",
+          "error",
+          "log"
+        ]
+      },
+      "evaluation": {
+        "state": "expected_rejection",
+        "executed": true,
+        "accepted": false,
+        "reasons": [
+          "no stage expected: rejection is not attributed"
+        ]
+      }
+    },
+    {
+      "id": "IC-badsig",
+      "description": "corrupted signature",
+      "expectation": {
+        "outcome": "rejection"
+      },
+      "control": "IC-ok",
+      "call": {
+        "contractId": "CACCEZBNZD5Y53427OCTLK345X23IWKEES3FNORPXI6TZ47TM3GIXTIG",
+        "function": "issue_challenge"
+      },
+      "authModeSent": "enforce",
+      "source": "GCFXCJ3RSMOJXPBHZHIAUQYBHTG7BB2UBLAAARIGAXA6STN2BQO2LUUQ",
+      "entries": [
+        {
+          "actor": "ART",
+          "variant": "invalid_signature",
+          "supplied": true,
+          "nonce": "4016004188576237631",
+          "expirationLedger": 6263540,
+          "tree": {
+            "function": "issue_challenge",
+            "argCount": 2,
+            "children": []
+          }
+        }
+      ],
+      "observed": {
+        "outcome": "rejection",
+        "stage": "unclassified",
+        "diagnostic": "HostError: Error(Auth, InvalidAction)",
+        "simulationLedger": 6263490,
+        "eventTopics": [
+          "fn_call",
+          "issue_challenge",
+          "error",
+          "error",
+          "error",
+          "log"
+        ]
+      },
+      "evaluation": {
+        "state": "expected_rejection",
+        "executed": true,
+        "accepted": false,
+        "reasons": [
+          "no stage expected: rejection is not attributed"
+        ]
+      }
+    },
+    {
+      "id": "IC-foreign",
+      "description": "signature from another key",
+      "expectation": {
+        "outcome": "rejection"
+      },
+      "control": "IC-ok",
+      "call": {
+        "contractId": "CACCEZBNZD5Y53427OCTLK345X23IWKEES3FNORPXI6TZ47TM3GIXTIG",
+        "function": "issue_challenge"
+      },
+      "authModeSent": "enforce",
+      "source": "GCFXCJ3RSMOJXPBHZHIAUQYBHTG7BB2UBLAAARIGAXA6STN2BQO2LUUQ",
+      "entries": [
+        {
+          "actor": "ART",
+          "variant": "foreign_signature",
+          "supplied": true,
+          "nonce": "1720228511237776315",
+          "expirationLedger": 6263540,
+          "tree": {
+            "function": "issue_challenge",
+            "argCount": 2,
+            "children": []
+          }
+        }
+      ],
+      "observed": {
+        "outcome": "rejection",
+        "stage": "unclassified",
+        "diagnostic": "HostError: Error(Auth, InvalidAction)",
+        "simulationLedger": 6263491,
+        "eventTopics": [
+          "fn_call",
+          "issue_challenge",
+          "error",
+          "error",
+          "error",
+          "log"
+        ]
+      },
+      "evaluation": {
+        "state": "expected_rejection",
+        "executed": true,
+        "accepted": false,
+        "reasons": [
+          "no stage expected: rejection is not attributed"
+        ]
+      }
+    },
+    {
+      "id": "IC-expired",
+      "description": "expired authorization",
+      "expectation": {
+        "outcome": "rejection"
+      },
+      "control": "IC-ok",
+      "call": {
+        "contractId": "CACCEZBNZD5Y53427OCTLK345X23IWKEES3FNORPXI6TZ47TM3GIXTIG",
+        "function": "issue_challenge"
+      },
+      "authModeSent": "enforce",
+      "source": "GCFXCJ3RSMOJXPBHZHIAUQYBHTG7BB2UBLAAARIGAXA6STN2BQO2LUUQ",
+      "entries": [
+        {
+          "actor": "ART",
+          "variant": "expired",
+          "supplied": true,
+          "nonce": "2073448434669645786",
+          "expirationLedger": 6263481,
+          "tree": {
+            "function": "issue_challenge",
+            "argCount": 2,
+            "children": []
+          }
+        }
+      ],
+      "observed": {
+        "outcome": "rejection",
+        "stage": "unclassified",
+        "diagnostic": "HostError: Error(Auth, InvalidInput)",
+        "simulationLedger": 6263491,
+        "eventTopics": [
+          "fn_call",
+          "issue_challenge",
+          "error",
+          "error",
+          "log"
+        ]
+      },
+      "evaluation": {
+        "state": "expected_rejection",
+        "executed": true,
+        "accepted": false,
+        "reasons": [
+          "no stage expected: rejection is not attributed"
+        ]
+      }
+    },
+    {
+      "id": "IC-sealed",
+      "description": "artist asks for a challenge on a sealed work (WorkAlreadySealed = #3)",
+      "expectation": {
+        "outcome": "rejection",
+        "stage": "contract_error",
+        "contractErrorCode": 3
+      },
+      "control": "IC-ok",
+      "call": {
+        "contractId": "CACCEZBNZD5Y53427OCTLK345X23IWKEES3FNORPXI6TZ47TM3GIXTIG",
+        "function": "issue_challenge"
+      },
+      "authModeSent": "enforce",
+      "source": "GCFXCJ3RSMOJXPBHZHIAUQYBHTG7BB2UBLAAARIGAXA6STN2BQO2LUUQ",
+      "entries": [
+        {
+          "actor": "KUY",
+          "variant": "valid",
+          "supplied": true,
+          "nonce": "2260345270276462732",
+          "expirationLedger": 6263541,
+          "tree": {
+            "function": "issue_challenge",
+            "argCount": 2,
+            "children": []
+          }
+        }
+      ],
+      "observed": {
+        "outcome": "rejection",
+        "stage": "contract_error",
+        "contractErrorCode": 3,
+        "diagnostic": "HostError: Error(Contract, #3)",
+        "simulationLedger": 6263491,
+        "eventTopics": [
+          "fn_call",
+          "issue_challenge",
+          "error"
+        ]
+      },
+      "evaluation": {
+        "state": "expected_rejection",
+        "executed": true,
+        "accepted": true,
+        "reasons": []
+      }
+    },
+    {
+      "id": "EXT-open",
+      "description": "anyone extends the TTL of a work, no authorization (on-chain)",
+      "expectation": {
+        "outcome": "success",
+        "evidence": "on-chain"
+      },
+      "call": {
+        "contractId": "CACCEZBNZD5Y53427OCTLK345X23IWKEES3FNORPXI6TZ47TM3GIXTIG",
+        "function": "extend_work_ttl"
+      },
+      "authModeSent": "enforce",
+      "source": "GCFXCJ3RSMOJXPBHZHIAUQYBHTG7BB2UBLAAARIGAXA6STN2BQO2LUUQ",
+      "entries": [],
+      "observed": {
+        "outcome": "success",
+        "stage": "none",
+        "simulationLedger": 6263491,
+        "minResourceFee": "6948",
+        "eventTopics": [
+          "fn_call",
+          "extend_work_ttl",
+          "fn_return",
+          "extend_work_ttl"
+        ],
+        "onChain": {
+          "hash": "d6fcdcb944dc3d3acedacf36774e20e1a421ef18aad2424b5db0923e13277269",
+          "ledger": 6263492,
+          "status": "SUCCESS"
+        }
+      },
+      "evaluation": {
+        "state": "expected_success",
+        "executed": true,
+        "accepted": true,
+        "reasons": []
+      }
+    },
+    {
+      "id": "VER-open",
+      "description": "anyone reads a work, no authorization",
+      "expectation": {
+        "outcome": "success"
+      },
+      "call": {
+        "contractId": "CACCEZBNZD5Y53427OCTLK345X23IWKEES3FNORPXI6TZ47TM3GIXTIG",
+        "function": "verify"
+      },
+      "authModeSent": "enforce",
+      "source": "GCFXCJ3RSMOJXPBHZHIAUQYBHTG7BB2UBLAAARIGAXA6STN2BQO2LUUQ",
+      "entries": [],
+      "observed": {
+        "outcome": "success",
+        "stage": "none",
+        "simulationLedger": 6263493,
+        "minResourceFee": "9321",
+        "eventTopics": [
+          "fn_call",
+          "verify",
+          "fn_return",
+          "verify"
+        ]
+      },
+      "evaluation": {
+        "state": "expected_success",
+        "executed": true,
+        "accepted": true,
+        "reasons": []
+      }
+    }
+  ],
+  "summary": {
+    "total": 31,
+    "executed": 31,
+    "accepted": 12,
+    "byState": {
+      "expected_success": 8,
+      "expected_rejection": 23
+    },
+    "note": "Evidence type per case: simulation under explicit enforcing mode unless onChain is present. A simulation discards its effects and never proves a state change."
+  },
+  "matrix": {
+    "file": "authz-matrix.json",
+    "sha256": "97fd8674078d9e5267f713b96f5a950c259e1b56077f5657a3c0f8af868cdb1e"
+  }
+}

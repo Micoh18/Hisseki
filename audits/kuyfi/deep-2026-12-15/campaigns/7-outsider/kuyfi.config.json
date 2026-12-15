@@ -1,0 +1,36 @@
+{
+  "version": 1,
+  "target": "CACCEZBNZD5Y53427OCTLK345X23IWKEES3FNORPXI6TZ47TM3GIXTIG",
+  "context": {
+    "roles": {
+      "caller": "GCYPMIKLW52TYZRFJLDIJQAECVDAM25XDWPPTD74KNUFZOUXXJ7MOMEK"
+    },
+    "knownValues": {
+      "work_id": {
+        "type": "string",
+        "value": "GCYPMIKLW52TYZRFJLDIJQAECVDAM25XDWPPTD74KNUFZOUXXJ7MOMEK/w-out"
+      },
+      "challenge_id": {
+        "type": "u64",
+        "value": 6
+      },
+      "label": {
+        "type": "string",
+        "value": "kuyfi"
+      }
+    }
+  },
+  "limits": {
+    "mode": "broadcast",
+    "functions": [
+      "issue_challenge",
+      "record_milestone",
+      "seal_work",
+      "extend_work_ttl",
+      "verify"
+    ]
+  },
+  "authorizationRecord": "Hisseki contract owner asked for this campaign on 2026-12-15, against a dedicated audit instance of the deployed WASM (not the instance the site reads).",
+  "seed": 2026,
+  "timeout": 1200
+}

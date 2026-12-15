@@ -1,0 +1,872 @@
+{
+  "version": 1,
+  "id": "hisseki-audit-instance",
+  "mode": "broadcast",
+  "authorizationRecord": "Hisseki contract owner asked for this matrix on 2026-12-15, against a dedicated audit instance of the deployed WASM (not the instance the site reads).",
+  "actors": {
+    "ADM": {
+      "source": "env",
+      "secretEnv": "HISSEKI_AUDIT_ADMIN_SECRET"
+    },
+    "ART": {
+      "source": "env",
+      "secretEnv": "HISSEKI_AUDIT_ARTIST_SECRET"
+    },
+    "KUY": {
+      "source": "env",
+      "secretEnv": "HISSEKI_AUDIT_KUYFI_SECRET"
+    },
+    "S": {
+      "source": "ephemeral"
+    }
+  },
+  "cases": [
+    {
+      "id": "TTL-ok",
+      "description": "admin sets the challenge TTL (on-chain)",
+      "call": {
+        "contractId": "CACCEZBNZD5Y53427OCTLK345X23IWKEES3FNORPXI6TZ47TM3GIXTIG",
+        "function": "set_challenge_ttl",
+        "args": [
+          {
+            "type": "u64",
+            "value": 1800
+          }
+        ]
+      },
+      "authorization": [
+        {
+          "actor": "ADM",
+          "variant": "valid"
+        }
+      ],
+      "submit": true,
+      "stateRead": {
+        "contractId": "CACCEZBNZD5Y53427OCTLK345X23IWKEES3FNORPXI6TZ47TM3GIXTIG",
+        "function": "get_config",
+        "args": []
+      },
+      "expect": {
+        "outcome": "success",
+        "evidence": "on-chain"
+      }
+    },
+    {
+      "id": "TTL-missing",
+      "description": "no authorization entry",
+      "call": {
+        "contractId": "CACCEZBNZD5Y53427OCTLK345X23IWKEES3FNORPXI6TZ47TM3GIXTIG",
+        "function": "set_challenge_ttl",
+        "args": [
+          {
+            "type": "u64",
+            "value": 1800
+          }
+        ]
+      },
+      "authorization": [
+        {
+          "actor": "ADM",
+          "variant": "missing"
+        }
+      ],
+      "expect": {
+        "outcome": "rejection"
+      },
+      "control": "TTL-ok"
+    },
+    {
+      "id": "TTL-badsig",
+      "description": "corrupted signature",
+      "call": {
+        "contractId": "CACCEZBNZD5Y53427OCTLK345X23IWKEES3FNORPXI6TZ47TM3GIXTIG",
+        "function": "set_challenge_ttl",
+        "args": [
+          {
+            "type": "u64",
+            "value": 1800
+          }
+        ]
+      },
+      "authorization": [
+        {
+          "actor": "ADM",
+          "variant": "invalid_signature"
+        }
+      ],
+      "expect": {
+        "outcome": "rejection"
+      },
+      "control": "TTL-ok"
+    },
+    {
+      "id": "TTL-foreign",
+      "description": "signature from another key",
+      "call": {
+        "contractId": "CACCEZBNZD5Y53427OCTLK345X23IWKEES3FNORPXI6TZ47TM3GIXTIG",
+        "function": "set_challenge_ttl",
+        "args": [
+          {
+            "type": "u64",
+            "value": 1800
+          }
+        ]
+      },
+      "authorization": [
+        {
+          "actor": "ADM",
+          "variant": "foreign_signature"
+        }
+      ],
+      "expect": {
+        "outcome": "rejection"
+      },
+      "control": "TTL-ok"
+    },
+    {
+      "id": "TTL-expired",
+      "description": "expired authorization",
+      "call": {
+        "contractId": "CACCEZBNZD5Y53427OCTLK345X23IWKEES3FNORPXI6TZ47TM3GIXTIG",
+        "function": "set_challenge_ttl",
+        "args": [
+          {
+            "type": "u64",
+            "value": 1800
+          }
+        ]
+      },
+      "authorization": [
+        {
+          "actor": "ADM",
+          "variant": "expired"
+        }
+      ],
+      "expect": {
+        "outcome": "rejection"
+      },
+      "control": "TTL-ok"
+    },
+    {
+      "id": "TTL-stranger",
+      "description": "a stranger signs, the admin does not",
+      "call": {
+        "contractId": "CACCEZBNZD5Y53427OCTLK345X23IWKEES3FNORPXI6TZ47TM3GIXTIG",
+        "function": "set_challenge_ttl",
+        "args": [
+          {
+            "type": "u64",
+            "value": 1800
+          }
+        ]
+      },
+      "authorization": [
+        {
+          "actor": "S",
+          "variant": "valid"
+        }
+      ],
+      "expect": {
+        "outcome": "rejection"
+      },
+      "control": "TTL-ok"
+    },
+    {
+      "id": "TTL-bounds",
+      "description": "admin, value below the minimum (InvalidInput = #7)",
+      "call": {
+        "contractId": "CACCEZBNZD5Y53427OCTLK345X23IWKEES3FNORPXI6TZ47TM3GIXTIG",
+        "function": "set_challenge_ttl",
+        "args": [
+          {
+            "type": "u64",
+            "value": 30
+          }
+        ]
+      },
+      "authorization": [
+        {
+          "actor": "ADM",
+          "variant": "valid"
+        }
+      ],
+      "expect": {
+        "outcome": "rejection",
+        "stage": "contract_error",
+        "contractErrorCode": 7
+      },
+      "control": "TTL-ok"
+    },
+    {
+      "id": "INT-ok",
+      "description": "admin sets the milestone interval (on-chain)",
+      "call": {
+        "contractId": "CACCEZBNZD5Y53427OCTLK345X23IWKEES3FNORPXI6TZ47TM3GIXTIG",
+        "function": "set_min_milestone_interval",
+        "args": [
+          {
+            "type": "u64",
+            "value": 0
+          }
+        ]
+      },
+      "authorization": [
+        {
+          "actor": "ADM",
+          "variant": "valid"
+        }
+      ],
+      "submit": true,
+      "stateRead": {
+        "contractId": "CACCEZBNZD5Y53427OCTLK345X23IWKEES3FNORPXI6TZ47TM3GIXTIG",
+        "function": "get_config",
+        "args": []
+      },
+      "expect": {
+        "outcome": "success",
+        "evidence": "on-chain"
+      }
+    },
+    {
+      "id": "INT-missing",
+      "description": "no authorization entry",
+      "call": {
+        "contractId": "CACCEZBNZD5Y53427OCTLK345X23IWKEES3FNORPXI6TZ47TM3GIXTIG",
+        "function": "set_min_milestone_interval",
+        "args": [
+          {
+            "type": "u64",
+            "value": 0
+          }
+        ]
+      },
+      "authorization": [
+        {
+          "actor": "ADM",
+          "variant": "missing"
+        }
+      ],
+      "expect": {
+        "outcome": "rejection"
+      },
+      "control": "INT-ok"
+    },
+    {
+      "id": "INT-badsig",
+      "description": "corrupted signature",
+      "call": {
+        "contractId": "CACCEZBNZD5Y53427OCTLK345X23IWKEES3FNORPXI6TZ47TM3GIXTIG",
+        "function": "set_min_milestone_interval",
+        "args": [
+          {
+            "type": "u64",
+            "value": 0
+          }
+        ]
+      },
+      "authorization": [
+        {
+          "actor": "ADM",
+          "variant": "invalid_signature"
+        }
+      ],
+      "expect": {
+        "outcome": "rejection"
+      },
+      "control": "INT-ok"
+    },
+    {
+      "id": "INT-foreign",
+      "description": "signature from another key",
+      "call": {
+        "contractId": "CACCEZBNZD5Y53427OCTLK345X23IWKEES3FNORPXI6TZ47TM3GIXTIG",
+        "function": "set_min_milestone_interval",
+        "args": [
+          {
+            "type": "u64",
+            "value": 0
+          }
+        ]
+      },
+      "authorization": [
+        {
+          "actor": "ADM",
+          "variant": "foreign_signature"
+        }
+      ],
+      "expect": {
+        "outcome": "rejection"
+      },
+      "control": "INT-ok"
+    },
+    {
+      "id": "INT-expired",
+      "description": "expired authorization",
+      "call": {
+        "contractId": "CACCEZBNZD5Y53427OCTLK345X23IWKEES3FNORPXI6TZ47TM3GIXTIG",
+        "function": "set_min_milestone_interval",
+        "args": [
+          {
+            "type": "u64",
+            "value": 0
+          }
+        ]
+      },
+      "authorization": [
+        {
+          "actor": "ADM",
+          "variant": "expired"
+        }
+      ],
+      "expect": {
+        "outcome": "rejection"
+      },
+      "control": "INT-ok"
+    },
+    {
+      "id": "INT-stranger",
+      "description": "a stranger signs, the admin does not",
+      "call": {
+        "contractId": "CACCEZBNZD5Y53427OCTLK345X23IWKEES3FNORPXI6TZ47TM3GIXTIG",
+        "function": "set_min_milestone_interval",
+        "args": [
+          {
+            "type": "u64",
+            "value": 0
+          }
+        ]
+      },
+      "authorization": [
+        {
+          "actor": "S",
+          "variant": "valid"
+        }
+      ],
+      "expect": {
+        "outcome": "rejection"
+      },
+      "control": "INT-ok"
+    },
+    {
+      "id": "INT-bounds",
+      "description": "admin, value above the maximum (InvalidInput = #7)",
+      "call": {
+        "contractId": "CACCEZBNZD5Y53427OCTLK345X23IWKEES3FNORPXI6TZ47TM3GIXTIG",
+        "function": "set_min_milestone_interval",
+        "args": [
+          {
+            "type": "u64",
+            "value": 604801
+          }
+        ]
+      },
+      "authorization": [
+        {
+          "actor": "ADM",
+          "variant": "valid"
+        }
+      ],
+      "expect": {
+        "outcome": "rejection",
+        "stage": "contract_error",
+        "contractErrorCode": 7
+      },
+      "control": "INT-ok"
+    },
+    {
+      "id": "OW-control",
+      "description": "artist opens a work (simulation control)",
+      "call": {
+        "contractId": "CACCEZBNZD5Y53427OCTLK345X23IWKEES3FNORPXI6TZ47TM3GIXTIG",
+        "function": "open_work",
+        "args": [
+          {
+            "actor": "ART"
+          },
+          {
+            "type": "string",
+            "value": "authz-neg"
+          },
+          {
+            "type": "symbol",
+            "value": "ink"
+          }
+        ]
+      },
+      "authorization": [
+        {
+          "actor": "ART",
+          "variant": "valid"
+        }
+      ],
+      "expect": {
+        "outcome": "success"
+      }
+    },
+    {
+      "id": "OW-missing",
+      "description": "no authorization entry",
+      "call": {
+        "contractId": "CACCEZBNZD5Y53427OCTLK345X23IWKEES3FNORPXI6TZ47TM3GIXTIG",
+        "function": "open_work",
+        "args": [
+          {
+            "actor": "ART"
+          },
+          {
+            "type": "string",
+            "value": "authz-neg"
+          },
+          {
+            "type": "symbol",
+            "value": "ink"
+          }
+        ]
+      },
+      "authorization": [
+        {
+          "actor": "ART",
+          "variant": "missing"
+        }
+      ],
+      "expect": {
+        "outcome": "rejection"
+      },
+      "control": "OW-control"
+    },
+    {
+      "id": "OW-badsig",
+      "description": "corrupted signature",
+      "call": {
+        "contractId": "CACCEZBNZD5Y53427OCTLK345X23IWKEES3FNORPXI6TZ47TM3GIXTIG",
+        "function": "open_work",
+        "args": [
+          {
+            "actor": "ART"
+          },
+          {
+            "type": "string",
+            "value": "authz-neg"
+          },
+          {
+            "type": "symbol",
+            "value": "ink"
+          }
+        ]
+      },
+      "authorization": [
+        {
+          "actor": "ART",
+          "variant": "invalid_signature"
+        }
+      ],
+      "expect": {
+        "outcome": "rejection"
+      },
+      "control": "OW-control"
+    },
+    {
+      "id": "OW-foreign",
+      "description": "signature from another key",
+      "call": {
+        "contractId": "CACCEZBNZD5Y53427OCTLK345X23IWKEES3FNORPXI6TZ47TM3GIXTIG",
+        "function": "open_work",
+        "args": [
+          {
+            "actor": "ART"
+          },
+          {
+            "type": "string",
+            "value": "authz-neg"
+          },
+          {
+            "type": "symbol",
+            "value": "ink"
+          }
+        ]
+      },
+      "authorization": [
+        {
+          "actor": "ART",
+          "variant": "foreign_signature"
+        }
+      ],
+      "expect": {
+        "outcome": "rejection"
+      },
+      "control": "OW-control"
+    },
+    {
+      "id": "OW-expired",
+      "description": "expired authorization",
+      "call": {
+        "contractId": "CACCEZBNZD5Y53427OCTLK345X23IWKEES3FNORPXI6TZ47TM3GIXTIG",
+        "function": "open_work",
+        "args": [
+          {
+            "actor": "ART"
+          },
+          {
+            "type": "string",
+            "value": "authz-neg"
+          },
+          {
+            "type": "symbol",
+            "value": "ink"
+          }
+        ]
+      },
+      "authorization": [
+        {
+          "actor": "ART",
+          "variant": "expired"
+        }
+      ],
+      "expect": {
+        "outcome": "rejection"
+      },
+      "control": "OW-control"
+    },
+    {
+      "id": "OW-stranger",
+      "description": "a stranger signs for the artist's address",
+      "call": {
+        "contractId": "CACCEZBNZD5Y53427OCTLK345X23IWKEES3FNORPXI6TZ47TM3GIXTIG",
+        "function": "open_work",
+        "args": [
+          {
+            "actor": "ART"
+          },
+          {
+            "type": "string",
+            "value": "authz-neg"
+          },
+          {
+            "type": "symbol",
+            "value": "ink"
+          }
+        ]
+      },
+      "authorization": [
+        {
+          "actor": "S",
+          "variant": "valid"
+        }
+      ],
+      "expect": {
+        "outcome": "rejection"
+      },
+      "control": "OW-control"
+    },
+    {
+      "id": "OW-ok",
+      "description": "artist opens a work (on-chain)",
+      "call": {
+        "contractId": "CACCEZBNZD5Y53427OCTLK345X23IWKEES3FNORPXI6TZ47TM3GIXTIG",
+        "function": "open_work",
+        "args": [
+          {
+            "actor": "ART"
+          },
+          {
+            "type": "string",
+            "value": "authz-work-2"
+          },
+          {
+            "type": "symbol",
+            "value": "ink"
+          }
+        ]
+      },
+      "authorization": [
+        {
+          "actor": "ART",
+          "variant": "valid"
+        }
+      ],
+      "submit": true,
+      "stateRead": {
+        "contractId": "CACCEZBNZD5Y53427OCTLK345X23IWKEES3FNORPXI6TZ47TM3GIXTIG",
+        "function": "verify",
+        "args": [
+          {
+            "type": "string",
+            "value": "GCYPMIKLW52TYZRFJLDIJQAECVDAM25XDWPPTD74KNUFZOUXXJ7MOMEK/authz-work-2"
+          }
+        ]
+      },
+      "expect": {
+        "outcome": "success",
+        "evidence": "on-chain"
+      }
+    },
+    {
+      "id": "IC-ok",
+      "description": "artist issues a challenge on their work (on-chain)",
+      "call": {
+        "contractId": "CACCEZBNZD5Y53427OCTLK345X23IWKEES3FNORPXI6TZ47TM3GIXTIG",
+        "function": "issue_challenge",
+        "args": [
+          {
+            "type": "string",
+            "value": "GCYPMIKLW52TYZRFJLDIJQAECVDAM25XDWPPTD74KNUFZOUXXJ7MOMEK/authz-work-2"
+          },
+          {
+            "actor": "ART"
+          }
+        ]
+      },
+      "authorization": [
+        {
+          "actor": "ART",
+          "variant": "valid"
+        }
+      ],
+      "submit": true,
+      "stateRead": {
+        "contractId": "CACCEZBNZD5Y53427OCTLK345X23IWKEES3FNORPXI6TZ47TM3GIXTIG",
+        "function": "verify",
+        "args": [
+          {
+            "type": "string",
+            "value": "GCYPMIKLW52TYZRFJLDIJQAECVDAM25XDWPPTD74KNUFZOUXXJ7MOMEK/authz-work-2"
+          }
+        ]
+      },
+      "expect": {
+        "outcome": "success",
+        "evidence": "on-chain"
+      }
+    },
+    {
+      "id": "IC-admin",
+      "description": "admin (relayer) issues a challenge on the same work",
+      "call": {
+        "contractId": "CACCEZBNZD5Y53427OCTLK345X23IWKEES3FNORPXI6TZ47TM3GIXTIG",
+        "function": "issue_challenge",
+        "args": [
+          {
+            "type": "string",
+            "value": "GCYPMIKLW52TYZRFJLDIJQAECVDAM25XDWPPTD74KNUFZOUXXJ7MOMEK/authz-work-2"
+          },
+          {
+            "actor": "ADM"
+          }
+        ]
+      },
+      "authorization": [
+        {
+          "actor": "ADM",
+          "variant": "valid"
+        }
+      ],
+      "expect": {
+        "outcome": "success"
+      }
+    },
+    {
+      "id": "IC-stranger",
+      "description": "a stranger authorizes itself as caller (Unauthorized = #4)",
+      "call": {
+        "contractId": "CACCEZBNZD5Y53427OCTLK345X23IWKEES3FNORPXI6TZ47TM3GIXTIG",
+        "function": "issue_challenge",
+        "args": [
+          {
+            "type": "string",
+            "value": "GCYPMIKLW52TYZRFJLDIJQAECVDAM25XDWPPTD74KNUFZOUXXJ7MOMEK/authz-work-2"
+          },
+          {
+            "actor": "S"
+          }
+        ]
+      },
+      "authorization": [
+        {
+          "actor": "S",
+          "variant": "valid"
+        }
+      ],
+      "expect": {
+        "outcome": "rejection",
+        "stage": "contract_error",
+        "contractErrorCode": 4
+      },
+      "control": "IC-ok"
+    },
+    {
+      "id": "IC-missing",
+      "description": "no authorization entry",
+      "call": {
+        "contractId": "CACCEZBNZD5Y53427OCTLK345X23IWKEES3FNORPXI6TZ47TM3GIXTIG",
+        "function": "issue_challenge",
+        "args": [
+          {
+            "type": "string",
+            "value": "GCYPMIKLW52TYZRFJLDIJQAECVDAM25XDWPPTD74KNUFZOUXXJ7MOMEK/authz-work-2"
+          },
+          {
+            "actor": "ART"
+          }
+        ]
+      },
+      "authorization": [
+        {
+          "actor": "ART",
+          "variant": "missing"
+        }
+      ],
+      "expect": {
+        "outcome": "rejection"
+      },
+      "control": "IC-ok"
+    },
+    {
+      "id": "IC-badsig",
+      "description": "corrupted signature",
+      "call": {
+        "contractId": "CACCEZBNZD5Y53427OCTLK345X23IWKEES3FNORPXI6TZ47TM3GIXTIG",
+        "function": "issue_challenge",
+        "args": [
+          {
+            "type": "string",
+            "value": "GCYPMIKLW52TYZRFJLDIJQAECVDAM25XDWPPTD74KNUFZOUXXJ7MOMEK/authz-work-2"
+          },
+          {
+            "actor": "ART"
+          }
+        ]
+      },
+      "authorization": [
+        {
+          "actor": "ART",
+          "variant": "invalid_signature"
+        }
+      ],
+      "expect": {
+        "outcome": "rejection"
+      },
+      "control": "IC-ok"
+    },
+    {
+      "id": "IC-foreign",
+      "description": "signature from another key",
+      "call": {
+        "contractId": "CACCEZBNZD5Y53427OCTLK345X23IWKEES3FNORPXI6TZ47TM3GIXTIG",
+        "function": "issue_challenge",
+        "args": [
+          {
+            "type": "string",
+            "value": "GCYPMIKLW52TYZRFJLDIJQAECVDAM25XDWPPTD74KNUFZOUXXJ7MOMEK/authz-work-2"
+          },
+          {
+            "actor": "ART"
+          }
+        ]
+      },
+      "authorization": [
+        {
+          "actor": "ART",
+          "variant": "foreign_signature"
+        }
+      ],
+      "expect": {
+        "outcome": "rejection"
+      },
+      "control": "IC-ok"
+    },
+    {
+      "id": "IC-expired",
+      "description": "expired authorization",
+      "call": {
+        "contractId": "CACCEZBNZD5Y53427OCTLK345X23IWKEES3FNORPXI6TZ47TM3GIXTIG",
+        "function": "issue_challenge",
+        "args": [
+          {
+            "type": "string",
+            "value": "GCYPMIKLW52TYZRFJLDIJQAECVDAM25XDWPPTD74KNUFZOUXXJ7MOMEK/authz-work-2"
+          },
+          {
+            "actor": "ART"
+          }
+        ]
+      },
+      "authorization": [
+        {
+          "actor": "ART",
+          "variant": "expired"
+        }
+      ],
+      "expect": {
+        "outcome": "rejection"
+      },
+      "control": "IC-ok"
+    },
+    {
+      "id": "IC-sealed",
+      "description": "artist asks for a challenge on a sealed work (WorkAlreadySealed = #3)",
+      "call": {
+        "contractId": "CACCEZBNZD5Y53427OCTLK345X23IWKEES3FNORPXI6TZ47TM3GIXTIG",
+        "function": "issue_challenge",
+        "args": [
+          {
+            "type": "string",
+            "value": "GBLYZX2F75KXJDNKKPYP7HJ7DCDJV4QGHURZ7VSX7HTXIOYANR4KZGPO/w-seal"
+          },
+          {
+            "actor": "KUY"
+          }
+        ]
+      },
+      "authorization": [
+        {
+          "actor": "KUY",
+          "variant": "valid"
+        }
+      ],
+      "expect": {
+        "outcome": "rejection",
+        "stage": "contract_error",
+        "contractErrorCode": 3
+      },
+      "control": "IC-ok"
+    },
+    {
+      "id": "EXT-open",
+      "description": "anyone extends the TTL of a work, no authorization (on-chain)",
+      "call": {
+        "contractId": "CACCEZBNZD5Y53427OCTLK345X23IWKEES3FNORPXI6TZ47TM3GIXTIG",
+        "function": "extend_work_ttl",
+        "args": [
+          {
+            "type": "string",
+            "value": "GCYPMIKLW52TYZRFJLDIJQAECVDAM25XDWPPTD74KNUFZOUXXJ7MOMEK/authz-work-2"
+          }
+        ]
+      },
+      "authorization": [],
+      "submit": true,
+      "expect": {
+        "outcome": "success",
+        "evidence": "on-chain"
+      }
+    },
+    {
+      "id": "VER-open",
+      "description": "anyone reads a work, no authorization",
+      "call": {
+        "contractId": "CACCEZBNZD5Y53427OCTLK345X23IWKEES3FNORPXI6TZ47TM3GIXTIG",
+        "function": "verify",
+        "args": [
+          {
+            "type": "string",
+            "value": "GCYPMIKLW52TYZRFJLDIJQAECVDAM25XDWPPTD74KNUFZOUXXJ7MOMEK/authz-work-2"
+          }
+        ]
+      },
+      "authorization": [],
+      "expect": {
+        "outcome": "success"
+      }
+    }
+  ]
+}

@@ -13,7 +13,7 @@
 ![Passkeys](https://img.shields.io/badge/wallet-passkeys-1f6e58?style=flat-square)
 ![Next.js 16](https://img.shields.io/badge/Next.js-16-141413?style=flat-square&logo=nextdotjs&logoColor=white)
 ![SDK](https://img.shields.io/badge/@hisseki%2Fsdk-Apache--2.0-5e5d58?style=flat-square)
-[![Kuyfi: 0 findings](https://img.shields.io/badge/Kuyfi-0%20findings-1f6e58?style=flat-square)](audits/kuyfi)
+[![Kuyfi: 0 confirmed findings](https://img.shields.io/badge/Kuyfi-0%20confirmed%20findings-1f6e58?style=flat-square)](audits/kuyfi)
 
 </div>
 
@@ -134,13 +134,17 @@ flowchart LR
      \_____/                  [ CORE SECURITY MODULE ]                   \_____/
 ```
 
-The deployed testnet contract was audited with [**Kuyfi**](https://github.com/alex0tico/kuyfi), a black-box security terminal for Soroban. Kuyfi reads the contract's WASM from the chain, rebuilds its attack surface and fuzzes every function with type-aware vectors, without seeing the source.
+The deployed testnet contract was scanned with [**Kuyfi**](https://github.com/alex0tico/kuyfi), a black-box security terminal for Soroban. Kuyfi reads the contract's WASM from the chain, rebuilds its attack surface and fuzzes every function with type-aware vectors, without seeing the source.
 
-| Functions | Vectors | Findings | Mode |
-| :-: | :-: | :-: | :-: |
-| 10 | 51 | **0** (critical 0 · high 0 · medium 0 · low 0) | simulate-only, seed `2026` |
+| Pass | Target | Calls | On-chain | Result |
+| --- | --- | :-: | :-: | --- |
+| Surface scan, 2026-12-13 | live contract, simulate-only | 51 vectors | 0 | **0** findings |
+| Deep campaigns, 2026-12-15 | [audit instance](https://stellar.expert/explorer/testnet/contract/CACCEZBNZD5Y53427OCTLK345X23IWKEES3FNORPXI6TZ47TM3GIXTIG) of the same WASM | 79 vectors | 16 transactions | **0** confirmed, 1 hypothesis reviewed and dismissed |
+| Authorization matrix, 2026-12-15 | audit instance and live contract | 38 cases | 5 transactions | **0** unexpected acceptances |
 
-The full report (PDF and JSON), the configuration and the coverage notes are in [`audits/kuyfi`](audits/kuyfi). In Kuyfi's own words, it is automated black-box testing, not a formal audit or a certification: zero findings does not prove the absence of vulnerabilities.
+The deep run gave Kuyfi real works and challenges, sent real transactions and signed, corrupted and withheld authorization entries: nobody but the artist could record or seal, and nobody but the admin could change the configuration. It ran against a second instance of the same bytecode (WASM hash `13e2936d…dbecb4`), so the contract the site reads got no test data. One thing it surfaced is fixed in the source and ships with the next deploy: the contract now rejects all-zero hashes.
+
+Reports (PDF and JSON), configurations, transaction links and the limits of each run are in [`audits/kuyfi`](audits/kuyfi). In Kuyfi's own words, it is automated black-box testing, not a formal audit or a certification: zero findings does not prove the absence of vulnerabilities.
 
 ## Run it
 
