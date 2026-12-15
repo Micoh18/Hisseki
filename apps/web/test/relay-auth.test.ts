@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { Address, Keypair, Networks, authorizeEntry, nativeToScVal, rpc, xdr } from "@hisseki/sdk/stellar";
 import { checkRelayAuth, simulationEnvelope, type Simulate } from "../src/lib/wallet/relay-auth";
 
-const CONTRACT = "CDRTWLTRSNLIOWHD6CG4HMTFS2JXJ7GW4BZETJ6TLFDNYGC4API5PUHA";
+const CONTRACT = "CD5HRTAU74RL4LOAM7IFC5V3ULPZRQDV7WG73PQWEHDE7KP6CU34DGQW";
 const passphrase = Networks.TESTNET;
 
 async function signedCall(): Promise<{ func: string; auth: string[] }> {

@@ -4,7 +4,7 @@ import type { HissekiNetwork } from "@hisseki/sdk";
  * Audited Hisseki deployment on Stellar Testnet (see contracts/hisseki/README.md).
  * Override with HISSEKI_CONTRACT_ID when pointing at another deployment.
  */
-const TESTNET_CONTRACT_ID = "CDRTWLTRSNLIOWHD6CG4HMTFS2JXJ7GW4BZETJ6TLFDNYGC4API5PUHA";
+const TESTNET_CONTRACT_ID = "CD5HRTAU74RL4LOAM7IFC5V3ULPZRQDV7WG73PQWEHDE7KP6CU34DGQW";
 
 const NETWORKS: readonly HissekiNetwork[] = ["testnet", "mainnet", "futurenet", "local"];
 

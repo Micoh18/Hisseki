@@ -18,7 +18,7 @@ import { Keypair, authorizeEntry, xdr } from "@hisseki/sdk/stellar";
 export const BASE_URL = (process.env.BASE_URL ?? "http://localhost:3000").replace(/\/+$/, "");
 export const NETWORK = process.env.HISSEKI_NETWORK ?? "testnet";
 export const CONTRACT_ID =
-  process.env.HISSEKI_CONTRACT_ID ?? "CDRTWLTRSNLIOWHD6CG4HMTFS2JXJ7GW4BZETJ6TLFDNYGC4API5PUHA";
+  process.env.HISSEKI_CONTRACT_ID ?? "CD5HRTAU74RL4LOAM7IFC5V3ULPZRQDV7WG73PQWEHDE7KP6CU34DGQW";
 const defaults = networkDefaults(NETWORK);
 export const RPC_URL = process.env.HISSEKI_RPC_URL || defaults.rpcUrl;
 export const PASSPHRASE = defaults.passphrase;

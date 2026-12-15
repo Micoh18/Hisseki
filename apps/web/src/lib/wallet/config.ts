@@ -5,7 +5,7 @@ import { networkDefaults, type HissekiNetwork } from "@hisseki/sdk";
  * inlined at build time from `NEXT_PUBLIC_*` variables, and none is secret.
  */
 
-const TESTNET_CONTRACT_ID = "CDRTWLTRSNLIOWHD6CG4HMTFS2JXJ7GW4BZETJ6TLFDNYGC4API5PUHA";
+const TESTNET_CONTRACT_ID = "CD5HRTAU74RL4LOAM7IFC5V3ULPZRQDV7WG73PQWEHDE7KP6CU34DGQW";
 
 /**
  * Canonical passkey-kit smart-wallet WASM (passkey-kit 0.20.1, uploaded to

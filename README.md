@@ -116,10 +116,12 @@ flowchart LR
 
 | | |
 | --- | --- |
-| Contract ID | `CDRTWLTRSNLIOWHD6CG4HMTFS2JXJ7GW4BZETJ6TLFDNYGC4API5PUHA` |
-| Explorer | [Stellar Expert](https://stellar.expert/explorer/testnet/contract/CDRTWLTRSNLIOWHD6CG4HMTFS2JXJ7GW4BZETJ6TLFDNYGC4API5PUHA) |
-| WASM hash | `13e2936d1426eed61cc67de457efa6b41b92ab54c30e5ae079091c7b65dbecb4` |
+| Contract ID | `CD5HRTAU74RL4LOAM7IFC5V3ULPZRQDV7WG73PQWEHDE7KP6CU34DGQW` |
+| Explorer | [Stellar Expert](https://stellar.expert/explorer/testnet/contract/CD5HRTAU74RL4LOAM7IFC5V3ULPZRQDV7WG73PQWEHDE7KP6CU34DGQW) |
+| WASM hash | `76dc6fb0d108a1c168348086de5e9076dfc92ee69be41d2c327511dca8a3d382` |
 | Challenge TTL | 1800 s |
+
+Deployed on 2026-12-15 with the all-zero hash check. Works recorded before that date live in the previous deployment, [`CDRTWLTRSNLIOWHD6CG4HMTFS2JXJ7GW4BZETJ6TLFDNYGC4API5PUHA`](https://stellar.expert/explorer/testnet/contract/CDRTWLTRSNLIOWHD6CG4HMTFS2JXJ7GW4BZETJ6TLFDNYGC4API5PUHA), which the site no longer reads. Details in [`contracts/hisseki`](contracts/hisseki/README.md#testnet-deployment).
 
 </details>
 
@@ -138,11 +140,12 @@ The deployed testnet contract was scanned with [**Kuyfi**](https://github.com/al
 
 | Pass | Target | Calls | On-chain | Result |
 | --- | --- | :-: | :-: | --- |
-| Surface scan, 2026-12-13 | live contract, simulate-only | 51 vectors | 0 | **0** findings |
+| Surface scan, 2026-12-13 | first deployment, simulate-only | 51 vectors | 0 | **0** findings |
 | Deep campaigns, 2026-12-15 | [audit instance](https://stellar.expert/explorer/testnet/contract/CACCEZBNZD5Y53427OCTLK345X23IWKEES3FNORPXI6TZ47TM3GIXTIG) of the same WASM | 79 vectors | 16 transactions | **0** confirmed, 1 hypothesis reviewed and dismissed |
-| Authorization matrix, 2026-12-15 | audit instance and live contract | 38 cases | 5 transactions | **0** unexpected acceptances |
+| Authorization matrix, 2026-12-15 | audit instance and first deployment | 38 cases | 5 transactions | **0** unexpected acceptances |
+| Redeploy check, 2026-12-15 | current deployment (simulate-only) and an audit instance of its WASM | 70 vectors, 7 cases | 1 transaction | **0** findings, **0** unexpected acceptances |
 
-The deep run gave Kuyfi real works and challenges, sent real transactions and signed, corrupted and withheld authorization entries: nobody but the artist could record or seal, and nobody but the admin could change the configuration. It ran against a second instance of the same bytecode (WASM hash `13e2936d…dbecb4`), so the contract the site reads got no test data. One thing it surfaced is fixed in the source and ships with the next deploy: the contract now rejects all-zero hashes.
+The deep run gave Kuyfi real works and challenges, sent real transactions and signed, corrupted and withheld authorization entries: nobody but the artist could record or seal, and nobody but the admin could change the configuration. It ran against a second instance of the same bytecode (WASM hash `13e2936d…dbecb4`), so the contract artists use got no test data. One thing it surfaced is fixed: the contract now rejects all-zero hashes. The build with that check is the one the site reads today, [deployed and scanned again](audits/kuyfi/redeploy-2026-12-15/README.md) the same day.
 
 Reports (PDF and JSON), configurations, transaction links and the limits of each run are in [`audits/kuyfi`](audits/kuyfi). In Kuyfi's own words, it is automated black-box testing, not a formal audit or a certification: zero findings does not prove the absence of vulnerabilities.
 

@@ -61,7 +61,7 @@ Artists authorize the call (classic account or passkey smart account). The relay
 import { HissekiClient, OpenZeppelinRelayerAdapter } from '@hisseki/sdk';
 
 const hisseki = new HissekiClient({
-  contractId: 'CDRTWLTRSNLIOWHD6CG4HMTFS2JXJ7GW4BZETJ6TLFDNYGC4API5PUHA',
+  contractId: 'CD5HRTAU74RL4LOAM7IFC5V3ULPZRQDV7WG73PQWEHDE7KP6CU34DGQW',
   network: 'testnet',
   sourceAccount: 'G...SIMULATION_SOURCE',
   signerSecret: process.env.ARTIST_SECRET, // or supply auth from a passkey wallet
@@ -118,11 +118,11 @@ The audited build is deployed on Stellar Testnet. `get_config` on this id return
 
 | Field | Value |
 | --- | --- |
-| Contract ID | `CDRTWLTRSNLIOWHD6CG4HMTFS2JXJ7GW4BZETJ6TLFDNYGC4API5PUHA` |
+| Contract ID | `CD5HRTAU74RL4LOAM7IFC5V3ULPZRQDV7WG73PQWEHDE7KP6CU34DGQW` |
 | Admin | `GBUJEX7PEDSLR6ZM6BPA2IF4FFDY2W2OYPVA3IHQXVE4OUZO3XIDKGJZ` |
-| WASM hash | `13e2936d1426eed61cc67de457efa6b41b92ab54c30e5ae079091c7b65dbecb4` |
-| WASM size | 21288 bytes (optimized) |
-| Stellar Expert | https://stellar.expert/explorer/testnet/contract/CDRTWLTRSNLIOWHD6CG4HMTFS2JXJ7GW4BZETJ6TLFDNYGC4API5PUHA |
+| WASM hash | `76dc6fb0d108a1c168348086de5e9076dfc92ee69be41d2c327511dca8a3d382` |
+| WASM size | 21581 bytes |
+| Stellar Expert | https://stellar.expert/explorer/testnet/contract/CD5HRTAU74RL4LOAM7IFC5V3ULPZRQDV7WG73PQWEHDE7KP6CU34DGQW |
 
 `sealWork(workId, challengeId, finalExportHash, timelapseHash?, options?)` consumes the live challenge for that work. Pass the `challengeId` from a fresh `issueChallenge` that has not already been used for a milestone.
 
