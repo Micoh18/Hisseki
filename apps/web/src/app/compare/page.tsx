@@ -187,7 +187,7 @@ function Caption({
     <div className="flex flex-col gap-2.5">
       <p className={`text-overline ${overlineTone}`}>{overline}</p>
       <div className="flex items-center justify-between gap-4">
-        <h2 className={`font-serif text-[36px] leading-[42px] tracking-[-0.005em] lg:text-display-l ${titleTone}`}>{title}</h2>
+        <h2 className={`font-fude text-[36px] leading-[44px] lg:text-fude-l ${titleTone}`}>{title}</h2>
         {seal && <Seal size={48} />}
       </div>
       <div className="flex flex-wrap items-center gap-2">{children}</div>
@@ -232,7 +232,7 @@ function NotConfigured({ hasWork, hasAiImage }: { hasWork: boolean; hasAiImage: 
     <main className="flex flex-1 items-center justify-center px-6 py-16">
       <div role="status" className="flex w-full max-w-[560px] flex-col gap-5 rounded-lg border border-dashed border-strong bg-canvas p-8">
         <p className="text-overline text-secondary">Demo Day · split screen</p>
-        <h1 className="font-serif text-[36px] leading-[42px] text-ink">Demo work not configured</h1>
+        <h1 className="font-fude text-[36px] leading-[44px] text-ink">Demo work not configured</h1>
         <p className="text-body-m text-secondary">
           This page compares a real sealed work with an AI-generated image. It shows nothing until both are supplied, so
           no stand-in is ever projected.

@@ -255,7 +255,7 @@ timeline.explorer.contractUrl`;
           <Container className="grid gap-8 lg:grid-cols-2">
             <div className="flex min-w-0 flex-col gap-3.5">
               <Eyebrow>Walletless verify</Eyebrow>
-              <h2 id="verify-title" className="font-serif text-[32px] leading-[38px] text-ink">
+              <h2 id="verify-title" className="text-fude-m text-ink">
                 Check any work from your own code.
               </h2>
               <p className="text-body-m text-secondary">
@@ -267,7 +267,7 @@ timeline.explorer.contractUrl`;
             </div>
             <div className="flex min-w-0 flex-col gap-3.5">
               <Eyebrow>Try it offline</Eyebrow>
-              <h2 className="font-serif text-[32px] leading-[38px] text-ink">The whole flow, no network.</h2>
+              <h2 className="text-fude-m text-ink">The whole flow, no network.</h2>
               <p className="text-body-m text-secondary">
                 The mock transport enforces the same rules as the contract, so you can build and test an integration
                 before touching testnet.
@@ -281,7 +281,7 @@ timeline.explorer.contractUrl`;
           <Container className="grid gap-8 lg:grid-cols-2">
             <div className="flex min-w-0 flex-col gap-3.5">
               <Eyebrow>Get the SDK</Eyebrow>
-              <h2 id="use-title" className="font-serif text-[32px] leading-[38px] text-ink">
+              <h2 id="use-title" className="text-fude-m text-ink">
                 Build it from the repository.
               </h2>
               <p className="text-body-m text-secondary">
@@ -295,7 +295,7 @@ timeline.explorer.contractUrl`;
             </div>
             <div className="flex min-w-0 flex-col gap-3.5">
               <Eyebrow>Gasless writes</Eyebrow>
-              <h2 className="font-serif text-[32px] leading-[38px] text-ink">The artist signs. Someone else pays.</h2>
+              <h2 className="text-fude-m text-ink">The artist signs. Someone else pays.</h2>
               <p className="text-body-m text-secondary">
                 Writes take an <code className="text-mono-s text-ink">authSigner</code>, such as a passkey smart wallet,
                 and a relayer. Hisseki uses OpenZeppelin Channels; <code className="text-mono-s text-ink">FeeBumpRelayerAdapter</code>{" "}

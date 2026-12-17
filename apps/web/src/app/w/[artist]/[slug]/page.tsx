@@ -132,7 +132,7 @@ export default async function VerificationPage({ params }: PageProps<"/w/[artist
             <div className="flex min-w-0 flex-col gap-4">
               <div className="flex flex-col gap-1 lg:gap-2">
                 <p className="hidden text-overline text-secondary lg:block">Proof of human process · Artwork record</p>
-                <h1 className="text-display-m break-words text-ink lg:text-display-l">{title}</h1>
+                <h1 className="text-fude-m break-words text-ink lg:text-fude-l">{title}</h1>
                 <ArtistLine view={view} />
               </div>
 

@@ -70,7 +70,7 @@ export function WorkHeader({
               title
             )}
           </nav>
-          <h1 className="truncate text-display-l text-ink">{crumb ?? title}</h1>
+          <h1 className="truncate text-fude-l text-ink">{crumb ?? title}</h1>
         </div>
         <div className="flex items-center gap-2">
           {sealed ? (
@@ -91,7 +91,7 @@ export function WorkMessage({ title, children, action }: { title: string; childr
   return (
     <StudioPage narrow>
       <div className="flex flex-col gap-3 rounded-lg border border-hairline bg-canvas p-8">
-        <h1 className="text-display-m text-ink">{title}</h1>
+        <h1 className="text-fude-m text-ink">{title}</h1>
         <div className="text-body-m text-secondary">{children}</div>
         {action}
       </div>

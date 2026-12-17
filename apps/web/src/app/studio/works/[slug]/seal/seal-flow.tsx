@@ -520,7 +520,7 @@ function SealDone({ session, slug, workId, timeline, files, local, reload }: Rea
       )}
       <section className="flex flex-col items-start gap-4 rounded-lg border border-hairline bg-canvas p-6 md:p-8">
         <Seal size={48} />
-        <h2 className="text-display-m text-ink">Sealed</h2>
+        <h2 className="text-fude-m text-ink">Sealed</h2>
         <dl className="grid w-full gap-2 text-body-s sm:max-w-lg">
           <Row label="Milestones">{timeline.milestoneCount}</Row>
           <Row label="Closing code">{seal.challengeCode}</Row>

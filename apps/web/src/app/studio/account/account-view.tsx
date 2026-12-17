@@ -52,7 +52,7 @@ export function AccountView() {
 
   return (
     <StudioPage narrow>
-      <h1 className="text-display-l text-ink">Account</h1>
+      <h1 className="text-fude-l text-ink">Account</h1>
 
       <form onSubmit={save} className="flex flex-col gap-4 rounded-lg border border-hairline bg-canvas p-6 md:p-8">
         <label className="flex flex-col gap-1.5">

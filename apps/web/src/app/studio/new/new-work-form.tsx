@@ -137,7 +137,7 @@ export function NewWorkForm() {
         / New work
       </nav>
       <div className="flex flex-col gap-2">
-        <h1 className="text-display-l text-ink">New work</h1>
+        <h1 className="text-fude-l text-ink">New work</h1>
         <p className="text-body-m text-secondary">
           Opening the work starts its record. You will then save at least two moments of your process before sealing
           it.

@@ -57,7 +57,7 @@ export default function HowItWorksPage() {
           <Container className="flex flex-col gap-10 lg:gap-14">
             <div className="flex flex-col gap-4">
               <Eyebrow>How it works</Eyebrow>
-              <h1 id="hiw-title" className="max-w-[900px] font-serif text-[44px] leading-[48px] tracking-[-0.01em] text-ink lg:text-display-xl">
+              <h1 id="hiw-title" className="max-w-[900px] font-fude text-[44px] leading-[52px] text-ink lg:text-fude-xl">
                 Four steps from first sketch to a record anyone can check.
               </h1>
               <p className="max-w-[640px] text-body-l text-secondary">
