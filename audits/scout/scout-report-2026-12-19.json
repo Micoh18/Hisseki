@@ -1,0 +1,482 @@
+{
+  "name": "Hisseki",
+  "date": "2026-12-19",
+  "summary": {
+    "executed_on": [
+      {
+        "name": "hisseki",
+        "id": "path+file:///contracts/hisseki#0.1.0",
+        "relative_path": "Cargo.toml",
+        "absolute_path": "contracts/hisseki/Cargo.toml"
+      }
+    ],
+    "total_vulnerabilities": 27,
+    "by_severity": {
+      "minor": 0,
+      "enhancement": 7,
+      "critical": 3,
+      "medium": 17
+    },
+    "table": {
+      "header": {
+        "cells": [
+          {
+            "content": "Crate",
+            "color": {
+              "Importance": "Header"
+            }
+          },
+          {
+            "content": "Status",
+            "color": {
+              "Importance": "Header"
+            }
+          },
+          {
+            "content": "Critical",
+            "color": {
+              "Importance": "Header"
+            }
+          },
+          {
+            "content": "Medium",
+            "color": {
+              "Importance": "Header"
+            }
+          },
+          {
+            "content": "Minor",
+            "color": {
+              "Importance": "Header"
+            }
+          },
+          {
+            "content": "Enhancement",
+            "color": {
+              "Importance": "Header"
+            }
+          }
+        ]
+      },
+      "rows": [
+        {
+          "cells": [
+            {
+              "content": "hisseki",
+              "color": "Default"
+            },
+            {
+              "content": "Analyzed",
+              "color": "Default"
+            },
+            {
+              "content": "3",
+              "color": "Default"
+            },
+            {
+              "content": "17",
+              "color": "Default"
+            },
+            {
+              "content": "0",
+              "color": "Default"
+            },
+            {
+              "content": "7",
+              "color": "Default"
+            }
+          ]
+        }
+      ]
+    }
+  },
+  "categories": [
+    {
+      "id": "Best Practices",
+      "name": "Soroban Version",
+      "vulnerabilities": [
+        {
+          "id": "soroban_version",
+          "name": "Soroban Version",
+          "short_message": "Use the latest version of Soroban",
+          "long_message": "Using a older version of Soroban can be dangerous, as it may have bugs or security issues. Use the latest version available.",
+          "severity": "Enhancement",
+          "help": "https://coinfabrik.github.io/scout-audit/docs/detectors/soroban/soroban-version"
+        },
+        {
+          "id": "ineffective_extend_ttl",
+          "name": "Ineffective Extend Ttl",
+          "short_message": "extend_ttl called with identical or smaller TTL arguments keeps refreshing the entry without enforcing expiration",
+          "long_message": "Soroban's extend_ttl can only increase an entry's lifetime. When both TTL parameters refer to the same binding, or the new TTL is smaller than the threshold, the call will run on every access making it ineffective",
+          "severity": "Medium",
+          "help": "https://coinfabrik.github.io/scout-audit/docs/detectors/soroban/ineffective-extend-ttl"
+        },
+        {
+          "id": "avoid_vec_map_input",
+          "name": "Avoid Vec Map Input",
+          "short_message": "Avoid accepting soroban_sdk::Vec or Map parameters without validating their contents.",
+          "long_message": "Soroban Vec and Map<K, V> parameters arrive as raw Val values. Validate or normalize every element before storing or reusing them so a bad conversion does not halt contract execution.",
+          "severity": "Medium",
+          "help": "https://coinfabrik.github.io/scout-audit/docs/detectors/soroban/avoid-vec-map-input"
+        },
+        {
+          "id": "storage_change_events",
+          "name": "Storage Change Events",
+          "short_message": "Consider emiting an event when storage is modified",
+          "long_message": "Emiting an event when storage changes is a good practice to make the contracts more transparent and usable to its clients and observers",
+          "severity": "Enhancement",
+          "help": "https://coinfabrik.github.io/scout-audit/docs/detectors/soroban/storage-change-events"
+        }
+      ]
+    },
+    {
+      "id": "Error Handling",
+      "name": "Unsafe Unwrap",
+      "vulnerabilities": [
+        {
+          "id": "unsafe_unwrap",
+          "name": "Unsafe Unwrap",
+          "short_message": "Unsafe usage of `unwrap`",
+          "long_message": "This vulnerability class pertains to the inappropriate usage of the unwrap method in Rust, which is commonly employed for error handling. The unwrap method retrieves the inner value of an Option or Result, but if an error or None occurs, it triggers a panic and crashes the program.    ",
+          "severity": "Medium",
+          "help": "https://coinfabrik.github.io/scout-audit/docs/detectors/rust/unsafe-unwrap"
+        }
+      ]
+    },
+    {
+      "id": "Arithmetic",
+      "name": "Integer Overflow Or Underflow",
+      "vulnerabilities": [
+        {
+          "id": "integer_overflow_or_underflow",
+          "name": "Integer Overflow Or Underflow",
+          "short_message": "Potential for integer arithmetic overflow/underflow. Consider checked, wrapping or saturating arithmetic.",
+          "long_message": "An overflow/underflow is typically caught and generates an error. When it is not caught, the operation will result in an inexact result which could lead to serious problems.",
+          "severity": "Critical",
+          "help": "https://coinfabrik.github.io/scout-audit/docs/detectors/soroban/integer-overflow-or-underflow"
+        }
+      ]
+    },
+    {
+      "id": "DoS",
+      "name": "Dos Unexpected Revert With Storage",
+      "vulnerabilities": [
+        {
+          "id": "dos_unexpected_revert_with_storage",
+          "name": "Dos Unexpected Revert With Storage",
+          "short_message": "This storage (vector or map) operation is called without access control",
+          "long_message": " It occurs by preventing transactions by other users from being successfully executed forcing the blockchain state to revert to its original state.",
+          "severity": "Medium",
+          "help": "https://coinfabrik.github.io/scout-audit/docs/detectors/soroban/dos-unexpected-revert-with-storage"
+        },
+        {
+          "id": "dos_unbounded_operation",
+          "name": "Dos Unbounded Operation",
+          "short_message": "In order to prevent a single transaction from consuming all the gas in a block, unbounded operations must be avoided",
+          "long_message": "In order to prevent a single transaction from consuming all the gas in a block, unbounded operations must be avoided. This includes loops that do not have a bounded number of iterations, and recursive calls.    ",
+          "severity": "Medium",
+          "help": "https://coinfabrik.github.io/scout-audit/docs/detectors/soroban/dos-unbounded-operation"
+        }
+      ]
+    }
+  ],
+  "findings": [
+    {
+      "id": 0,
+      "occurrence_index": 1,
+      "category_id": "Best Practices",
+      "vulnerability_id": "soroban_version",
+      "error_message": "[ENHANCEMENT] Use the latest version of Soroban",
+      "span": "lib.rs:1:1 - 1:1",
+      "code_snippet": "",
+      "package": "src",
+      "file_path": "src/lib.rs"
+    },
+    {
+      "id": 1,
+      "occurrence_index": 1,
+      "category_id": "Best Practices",
+      "vulnerability_id": "ineffective_extend_ttl",
+      "error_message": "[MEDIUM] extend_ttl called with identical or smaller TTL arguments keeps refreshing the entry without enforcing expiration",
+      "span": "lib.rs:381:14 - 381:58",
+      "code_snippet": "extend_ttl(&key, live_ledgers, live_ledgers)",
+      "package": "src",
+      "file_path": "src/lib.rs"
+    },
+    {
+      "id": 2,
+      "occurrence_index": 1,
+      "category_id": "Arithmetic",
+      "vulnerability_id": "integer_overflow_or_underflow",
+      "error_message": "[CRITICAL] This subtraction operation could underflow.",
+      "span": "lib.rs:438:59 - 438:83",
+      "code_snippet": "work.milestone_count - 1",
+      "package": "src",
+      "file_path": "src/lib.rs"
+    },
+    {
+      "id": 3,
+      "occurrence_index": 1,
+      "category_id": "Error Handling",
+      "vulnerability_id": "unsafe_unwrap",
+      "error_message": "[MEDIUM] Unsafe usage of `unwrap`",
+      "span": "lib.rs:599:36 - 599:75",
+      "code_snippet": "work.final_export_hash.clone().unwrap()",
+      "package": "src",
+      "file_path": "src/lib.rs"
+    },
+    {
+      "id": 4,
+      "occurrence_index": 2,
+      "category_id": "Error Handling",
+      "vulnerability_id": "unsafe_unwrap",
+      "error_message": "[MEDIUM] Unsafe usage of `unwrap`",
+      "span": "lib.rs:601:32 - 601:59",
+      "code_snippet": "work.sealed_ledger.unwrap()",
+      "package": "src",
+      "file_path": "src/lib.rs"
+    },
+    {
+      "id": 5,
+      "occurrence_index": 3,
+      "category_id": "Error Handling",
+      "vulnerability_id": "unsafe_unwrap",
+      "error_message": "[MEDIUM] Unsafe usage of `unwrap`",
+      "span": "lib.rs:602:28 - 602:51",
+      "code_snippet": "work.sealed_at.unwrap()",
+      "package": "src",
+      "file_path": "src/lib.rs"
+    },
+    {
+      "id": 6,
+      "occurrence_index": 4,
+      "category_id": "Error Handling",
+      "vulnerability_id": "unsafe_unwrap",
+      "error_message": "[MEDIUM] Unsafe usage of `unwrap`",
+      "span": "lib.rs:605:31 - 605:62",
+      "code_snippet": "work.seal_challenge_id.unwrap()",
+      "package": "src",
+      "file_path": "src/lib.rs"
+    },
+    {
+      "id": 7,
+      "occurrence_index": 5,
+      "category_id": "Error Handling",
+      "vulnerability_id": "unsafe_unwrap",
+      "error_message": "[MEDIUM] Unsafe usage of `unwrap`",
+      "span": "lib.rs:606:33 - 606:74",
+      "code_snippet": "work.seal_challenge_code.clone().unwrap()",
+      "package": "src",
+      "file_path": "src/lib.rs"
+    },
+    {
+      "id": 8,
+      "occurrence_index": 6,
+      "category_id": "Error Handling",
+      "vulnerability_id": "unsafe_unwrap",
+      "error_message": "[MEDIUM] Unsafe usage of `unwrap`",
+      "span": "lib.rs:607:33 - 607:74",
+      "code_snippet": "work.seal_challenge_salt.clone().unwrap()",
+      "package": "src",
+      "file_path": "src/lib.rs"
+    },
+    {
+      "id": 9,
+      "occurrence_index": 7,
+      "category_id": "Error Handling",
+      "vulnerability_id": "unsafe_unwrap",
+      "error_message": "[MEDIUM] Unsafe usage of `unwrap`",
+      "span": "lib.rs:608:42 - 608:84",
+      "code_snippet": "work.seal_challenge_issued_ledger.unwrap()",
+      "package": "src",
+      "file_path": "src/lib.rs"
+    },
+    {
+      "id": 10,
+      "occurrence_index": 8,
+      "category_id": "Error Handling",
+      "vulnerability_id": "unsafe_unwrap",
+      "error_message": "[MEDIUM] Unsafe usage of `unwrap`",
+      "span": "lib.rs:609:38 - 609:76",
+      "code_snippet": "work.seal_challenge_issued_at.unwrap()",
+      "package": "src",
+      "file_path": "src/lib.rs"
+    },
+    {
+      "id": 11,
+      "occurrence_index": 1,
+      "category_id": "DoS",
+      "vulnerability_id": "dos_unexpected_revert_with_storage",
+      "error_message": "[MEDIUM] This storage (vector or map) operation is called without access control",
+      "span": "lib.rs:583:24 - 583:33",
+      "code_snippet": "push_back",
+      "package": "src",
+      "file_path": "src/lib.rs"
+    },
+    {
+      "id": 12,
+      "occurrence_index": 1,
+      "category_id": "DoS",
+      "vulnerability_id": "dos_unbounded_operation",
+      "error_message": "[MEDIUM] In order to prevent a single transaction from consuming all the gas in a block, unbounded operations must be avoided",
+      "span": "lib.rs:582:9 - 584:10",
+      "code_snippet": "for index in 0..work.milestone_count {\n            milestones.push_back(load_milestone(&env, &work_id, index)?);\n        }",
+      "package": "src",
+      "file_path": "src/lib.rs"
+    },
+    {
+      "id": 13,
+      "occurrence_index": 2,
+      "category_id": "Arithmetic",
+      "vulnerability_id": "integer_overflow_or_underflow",
+      "error_message": "[CRITICAL] This subtraction operation could underflow.",
+      "span": "lib.rs:592:39 - 592:63",
+      "code_snippet": "work.milestone_count - 1",
+      "package": "src",
+      "file_path": "src/lib.rs"
+    },
+    {
+      "id": 14,
+      "occurrence_index": 9,
+      "category_id": "Error Handling",
+      "vulnerability_id": "unsafe_unwrap",
+      "error_message": "[MEDIUM] Unsafe usage of `unwrap`",
+      "span": "lib.rs:779:5 - 779:59",
+      "code_snippet": "env.storage().instance().get(&DataKey::Admin).unwrap()",
+      "package": "src",
+      "file_path": "src/lib.rs"
+    },
+    {
+      "id": 15,
+      "occurrence_index": 10,
+      "category_id": "Error Handling",
+      "vulnerability_id": "unsafe_unwrap",
+      "error_message": "[MEDIUM] Unsafe usage of `unwrap`",
+      "span": "lib.rs:783:5 - 786:18",
+      "code_snippet": "env.storage()\n        .instance()\n        .get(&DataKey::ChallengeTtlSecs)\n        .unwrap()",
+      "package": "src",
+      "file_path": "src/lib.rs"
+    },
+    {
+      "id": 16,
+      "occurrence_index": 11,
+      "category_id": "Error Handling",
+      "vulnerability_id": "unsafe_unwrap",
+      "error_message": "[MEDIUM] Unsafe usage of `unwrap`",
+      "span": "lib.rs:790:5 - 793:18",
+      "code_snippet": "env.storage()\n        .instance()\n        .get(&DataKey::MinMilestoneIntervalSecs)\n        .unwrap()",
+      "package": "src",
+      "file_path": "src/lib.rs"
+    },
+    {
+      "id": 17,
+      "occurrence_index": 12,
+      "category_id": "Error Handling",
+      "vulnerability_id": "unsafe_unwrap",
+      "error_message": "[MEDIUM] Unsafe usage of `unwrap`",
+      "span": "lib.rs:808:24 - 812:18",
+      "code_snippet": "env\n        .storage()\n        .instance()\n        .get(&DataKey::ChallengeNonce)\n        .unwrap()",
+      "package": "src",
+      "file_path": "src/lib.rs"
+    },
+    {
+      "id": 18,
+      "occurrence_index": 2,
+      "category_id": "DoS",
+      "vulnerability_id": "dos_unbounded_operation",
+      "error_message": "[MEDIUM] In order to prevent a single transaction from consuming all the gas in a block, unbounded operations must be avoided",
+      "span": "lib.rs:846:5 - 851:6",
+      "code_snippet": "for index in 0..milestone_count {\n        let key = DataKey::Milestone(work_id.clone(), index);\n        env.storage()\n            .persistent()\n            .extend_ttl(&key, TTL_THRESHOLD, TTL_EXTEND_TO);\n    }",
+      "package": "src",
+      "file_path": "src/lib.rs"
+    },
+    {
+      "id": 19,
+      "occurrence_index": 3,
+      "category_id": "Arithmetic",
+      "vulnerability_id": "integer_overflow_or_underflow",
+      "error_message": "[CRITICAL] This addition operation could overflow.",
+      "span": "lib.rs:935:15 - 935:20",
+      "code_snippet": "3 + i",
+      "package": "src",
+      "file_path": "src/lib.rs"
+    },
+    {
+      "id": 20,
+      "occurrence_index": 1,
+      "category_id": "Best Practices",
+      "vulnerability_id": "avoid_vec_map_input",
+      "error_message": "[MEDIUM] Avoid accepting soroban_sdk::Vec or Map parameters without validating their contents.",
+      "span": "lib.rs:405:9 - 405:41",
+      "code_snippet": "evidence_hashes: Vec<BytesN<32>>",
+      "package": "src",
+      "file_path": "src/lib.rs"
+    },
+    {
+      "id": 21,
+      "occurrence_index": 1,
+      "category_id": "Best Practices",
+      "vulnerability_id": "storage_change_events",
+      "error_message": "[ENHANCEMENT] Consider emiting an event when storage is modified",
+      "span": "lib.rs:623:5 - 623:86",
+      "code_snippet": "pub fn set_challenge_ttl(env: Env, new_ttl_secs: u64) -> Result<(), HissekiError>",
+      "package": "src",
+      "file_path": "src/lib.rs"
+    },
+    {
+      "id": 22,
+      "occurrence_index": 2,
+      "category_id": "Best Practices",
+      "vulnerability_id": "storage_change_events",
+      "error_message": "[ENHANCEMENT] Consider emiting an event when storage is modified",
+      "span": "lib.rs:488:5 - 494:42",
+      "code_snippet": "pub fn seal_work(\n        env: Env,\n        work_id: String,\n        challenge_id: u64,\n        final_export_hash: BytesN<32>,\n        timelapse_hash: Option<BytesN<32>>,\n    ) -> Result<SealRecord, HissekiError>",
+      "package": "src",
+      "file_path": "src/lib.rs"
+    },
+    {
+      "id": 23,
+      "occurrence_index": 3,
+      "category_id": "Best Practices",
+      "vulnerability_id": "storage_change_events",
+      "error_message": "[ENHANCEMENT] Consider emiting an event when storage is modified",
+      "span": "lib.rs:401:5 - 407:41",
+      "code_snippet": "pub fn record_milestone(\n        env: Env,\n        work_id: String,\n        challenge_id: u64,\n        evidence_hashes: Vec<BytesN<32>>,\n        label: String,\n    ) -> Result<Milestone, HissekiError>",
+      "package": "src",
+      "file_path": "src/lib.rs"
+    },
+    {
+      "id": 24,
+      "occurrence_index": 4,
+      "category_id": "Best Practices",
+      "vulnerability_id": "storage_change_events",
+      "error_message": "[ENHANCEMENT] Consider emiting an event when storage is modified",
+      "span": "lib.rs:638:5 - 641:34",
+      "code_snippet": "pub fn set_min_milestone_interval(\n        env: Env,\n        new_interval_secs: u64,\n    ) -> Result<(), HissekiError>",
+      "package": "src",
+      "file_path": "src/lib.rs"
+    },
+    {
+      "id": 25,
+      "occurrence_index": 5,
+      "category_id": "Best Practices",
+      "vulnerability_id": "storage_change_events",
+      "error_message": "[ENHANCEMENT] Consider emiting an event when storage is modified",
+      "span": "lib.rs:326:5 - 330:41",
+      "code_snippet": "pub fn issue_challenge(\n        env: Env,\n        work_id: String,\n        caller: Address,\n    ) -> Result<Challenge, HissekiError>",
+      "package": "src",
+      "file_path": "src/lib.rs"
+    },
+    {
+      "id": 26,
+      "occurrence_index": 6,
+      "category_id": "Best Practices",
+      "vulnerability_id": "storage_change_events",
+      "error_message": "[ENHANCEMENT] Consider emiting an event when storage is modified",
+      "span": "lib.rs:266:5 - 271:36",
+      "code_snippet": "pub fn open_work(\n        env: Env,\n        artist: Address,\n        work_id: String,\n        medium: Symbol,\n    ) -> Result<Work, HissekiError>",
+      "package": "src",
+      "file_path": "src/lib.rs"
+    }
+  ]
+}

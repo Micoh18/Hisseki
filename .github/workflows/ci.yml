@@ -1,0 +1,69 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  contract:
+    name: Contract (Rust)
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: contracts/hisseki
+    steps:
+      - uses: actions/checkout@v4
+      # rust-toolchain.toml selects stable and the wasm32v1-none target.
+      - name: Install toolchain
+        run: |
+          rustup show
+          rustup component add rustfmt
+      - uses: actions/cache@v4
+        with:
+          path: |
+            ~/.cargo/registry
+            ~/.cargo/git
+            contracts/hisseki/target
+          key: contract-${{ runner.os }}-${{ hashFiles('contracts/hisseki/Cargo.lock') }}
+      - name: Format
+        run: cargo fmt --check
+      - name: Tests
+        run: cargo test --locked
+      # soroban-sdk 30 only builds a contract through stellar-cli 30 or newer.
+      - uses: stellar/stellar-cli@v30.0.1
+      - name: Build the WASM
+        run: stellar contract build --locked
+      - name: WASM hash
+        run: sha256sum target/wasm32v1-none/release/hisseki.wasm
+
+  web:
+    name: SDK and web (Node)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - name: Build the SDK
+        run: npm run build:sdk
+      - name: Tests
+        run: npm test
+      - name: Lint
+        run: npm run lint -w web
+      - name: Type check
+        working-directory: apps/web
+        run: |
+          npx next typegen
+          npx tsc --noEmit
+      - name: Dependency advisories
+        run: npm audit --omit=dev

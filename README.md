@@ -6,7 +6,7 @@
 
 **Proof of human creative process, on Stellar.**
 
-[**hisseki.ink**](https://hisseki.ink) · [Verified demo work](https://hisseki.ink/w/CCZNS5FTVJLBWZ5VNKQGWKCDKRCECR5JWWKXPHNWTBUGZ5DFA3KC3ESK/calleroza) · [How it works](https://hisseki.ink/how-it-works) · [For developers](https://hisseki.ink/developers) · [Español](https://hisseki.ink/es)
+[**hisseki.ink**](https://hisseki.ink) · [Verified demo work](https://hisseki.ink/w/CCZNS5FTVJLBWZ5VNKQGWKCDKRCECR5JWWKXPHNWTBUGZ5DFA3KC3ESK/calle-calleroza) · [How it works](https://hisseki.ink/how-it-works) · [For developers](https://hisseki.ink/developers) · [Español](https://hisseki.ink/es)
 
 ![Stellar testnet](https://img.shields.io/badge/Stellar-testnet-141413?style=flat-square&logo=stellar&logoColor=white)
 ![Soroban](https://img.shields.io/badge/Soroban-Rust-c83e2b?style=flat-square)
@@ -149,6 +149,8 @@ The deep run gave Kuyfi real works and challenges, sent real transactions and si
 
 Reports (PDF and JSON), configurations, transaction links and the limits of each run are in [`audits/kuyfi`](audits/kuyfi). In Kuyfi's own words, it is automated black-box testing, not a formal audit or a certification: zero findings does not prove the absence of vulnerabilities.
 
+The source was also run through [Scout](https://github.com/CoinFabrik/scout-audit), CoinFabrik's static analyzer, on 2026-12-19. It flagged 27 items and none is an exploitable defect; three are improvements that are still open (two admin functions emit no event, soroban-sdk 30.1.0 is out, some `unwrap` calls could return typed errors). The report and the reading of each item are in [`audits/scout`](audits/scout).
+
 ## Run it
 
 You need **Node 20.9+** and npm. Everything runs against Stellar **testnet**.
@@ -214,6 +216,10 @@ The landing's ambient videos live in `apps/web/public/landing/`, which git ignor
 - [ ] Publish `@hisseki/sdk` to npm, plus a drop-in verify widget for galleries and contests.
 - [ ] Plugins that issue challenges and capture milestones from inside drawing apps.
 - [ ] Deploy the contract to mainnet.
+
+## License
+
+[Apache-2.0](LICENSE).
 
 ---
 
